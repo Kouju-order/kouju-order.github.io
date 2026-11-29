@@ -147,7 +147,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261122-1450'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261129-1435'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   const $ = id => document.getElementById(id);
   const yen = n => '¥' + Number(n).toLocaleString();
@@ -288,7 +288,7 @@
       }
       const px = part === 'bill' ? 28 : 42; g.font = font(px, true);
       const m = raw.match(/^(.*?)\s×\s(\d+)$/);
-      const name = (isAdd ? (/^\s*＋/.test(raw) && prevBox_ ? '　　' : '　') : '・') + (m ? m[1] : raw).trim().replace(/^持\)/, '持 '), q = m ? Number(m[2]) : 0;
+      const name = (isAdd ? (/^\s*＋/.test(raw) && prevBox_ ? '　　' : '　') : '・') + (m ? m[1] : raw).trim().replace(/^持\)/, '持 '), q = m ? Number(m[2]) : 0, qu = /予約】/.test(raw) ? '名' : ''; // 予約は「×2名」（2026-11-29）
       prevBox_ = /^\s*□/.test(raw) || (prevBox_ && /^\s*＋/.test(raw));
       const ind = g.measureText('・').width;
       const segs = name.split(HL).map((t, i) => ({ t, hl: i % 2 === 1 })).filter(s => s.t);
@@ -300,10 +300,10 @@
         if (sg.hl) { const big = /大\)|大）/.test(sg.t); if (big) g.font = font(px + 14, true); const w = g.measureText(sg.t).width + (big ? 40 : 24); if (big) g.font = font(px, true); if (wsum + w > lim() && rows[rows.length - 1].length) nl(); add(sg.t, true, w); }
         else for (const ch of sg.t) { const w = g.measureText(ch).width; if (wsum + w > lim()) nl(); add(ch, false, w); }
       });
-      if (q) { g.font = font(q >= 2 ? px + 4 : px, true); const qw = g.measureText('×' + q).width + (q >= 2 ? 24 : 10); g.font = font(px, true); if (wsum + qw > lim()) nl(); }
+      if (q) { g.font = font(q >= 2 ? px + 4 : px, true); const qw = g.measureText('×' + q + qu).width + (q >= 2 ? 24 : 10); g.font = font(px, true); if (wsum + qw > lim()) nl(); }
       // 同じ商品の折り返しは行間を詰め、商品と商品の間は広く空ける
       // 大きい「(大)」がある行は、上下に少し余白を足して前後の行と重ならないようにする
-      rows.forEach((r, i) => { const big = r.some(s => s.hl && /大\)|大）/.test(s.t)); if (big) lines.push(['', 10, false]); lines.push(['@', px, true, i ? ind : 0, i === rows.length - 1 ? q : 0, r, (i < rows.length - 1 ? 1.08 : (part === 'bill' ? 1.25 : 1.35)) + (big ? 12 / px : 0)]); });
+      rows.forEach((r, i) => { const big = r.some(s => s.hl && /大\)|大）/.test(s.t)); if (big) lines.push(['', 10, false]); lines.push(['@', px, true, i ? ind : 0, i === rows.length - 1 ? q : 0, r, (i < rows.length - 1 ? 1.08 : (part === 'bill' ? 1.25 : 1.35)) + (big ? 12 / px : 0), qu]); });
       lines.push(['', part === 'bill' ? 2 : 34, false]);
     });
     // 上海蟹の予約は、名前・日時・数を見やすく並べ、匹数は白抜きにする（グラム数と見間違えないように）
@@ -332,7 +332,7 @@
     g.fillStyle = '#000'; g.textBaseline = 'top';
     let y = TOPM + pad;
     const box = (s, x, y, px) => { const w = g.measureText(s).width + 14; g.fillRect(x, y - 4, w, px + 8); g.fillStyle = '#fff'; g.fillText(s, x + 7, y); g.fillStyle = '#000'; return w; };
-    lines.forEach(([t, px, bold, ind, q, segs, lh]) => {
+    lines.forEach(([t, px, bold, ind, q, segs, lh, qu]) => {
       g.font = font(px, bold);
       if (t === '—') { g.fillRect(pad, y + px / 2, W - pad * 2, 2); }
       else {
@@ -341,8 +341,8 @@
         else { g.fillText(t, x, y); x += g.measureText(t).width; }
         if (q) {
           const qx = x + 10;
-          if (q >= 2) { g.font = font(px + 4, true); const w = g.measureText('×' + q).width + 14; g.fillRect(qx, y - 4, w, px + 8); g.fillStyle = '#fff'; g.fillText('×' + q, qx + 7, y - 2); g.fillStyle = '#000'; }
-          else g.fillText('×' + q, qx, y);
+          if (q >= 2) { g.font = font(px + 4, true); const w = g.measureText('×' + q + (qu || '')).width + 14; g.fillRect(qx, y - 4, w, px + 8); g.fillStyle = '#fff'; g.fillText('×' + q + (qu || ''), qx + 7, y - 2); g.fillStyle = '#000'; }
+          else g.fillText('×' + q + (qu || ''), qx, y);
         }
       }
       y += px * (lh || 1.35);
@@ -825,7 +825,7 @@
           else row.appendChild(document.createTextNode(t));
         });
         row.appendChild(document.createTextNode(' '));
-        if (m) { const s = document.createElement('span'); s.className = Number(m[2]) >= 2 ? 'qn q2' : 'qn'; s.textContent = '×' + m[2]; row.appendChild(s); }
+        if (m) { const s = document.createElement('span'); s.className = Number(m[2]) >= 2 ? 'qn q2' : 'qn'; s.textContent = '×' + m[2] + (/予約】/.test(raw) ? '名' : ''); row.appendChild(s); }
         box.appendChild(row);
       });
       if (o.note) {
@@ -1130,12 +1130,12 @@
     <label>人数<input type="number" name="ppl" min="1" max="40" value="2" inputmode="numeric" required></label>
     <label>お名前（「様」はいりません）<input name="name" required></label>
     <label>電話番号（わかれば）<input name="tel" inputmode="tel"></label>
-    <div class="crab">
+    <div class="crab" style="display:none"><!-- 上海蟹の受付は終了（2026-11-29 麗珠さんから） -->
       <span style="font-weight:800">🦀 上海蟹 大220g</span>
       <label>オス<input type="number" name="om" min="0" max="20" value="0" inputmode="numeric"></label>
       <label>メス<input type="number" name="of" min="0" max="20" value="0" inputmode="numeric"></label>
     </div>
-    <label>メモ（ご要望・小さい上海蟹など）<textarea name="memo" rows="2"></textarea></label>
+    <label>メモ（ご要望など）<textarea name="memo" rows="2"></textarea></label>
     <div class="btns"><button type="button" class="ng" id="rsvCancel">やめる</button><button type="submit" class="ok">登録する</button></div>
     <p id="rsvMsg"></p>
   </form>
