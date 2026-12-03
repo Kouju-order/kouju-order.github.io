@@ -244,6 +244,8 @@
     return j.data;
   }
   const STAFF = new URLSearchParams(location.search).get('staff') === '1';
+  // 従業員用：料理・ドリンクの自由入力（¥0。中身は備考に入る。2026-12-03 麗珠さんから）
+  const FREE_ = {}; const freeNote_ = () => Object.keys(FREE_).filter(k => cart[k] && FREE_[k].length).map(k => (/ドリンク/.test(k) ? '✏️ドリンク：' : '✏️料理：') + FREE_[k].join('・')).join(' ');
   const TAKEOUT = new URLSearchParams(location.search).get('takeout') === '1';
   // 見るだけのメニュー（Googleビジネスプロフィール用）：注文ボタン・カートなし
   const VIEW = !TAKEOUT && !STAFF && new URLSearchParams(location.search).get('view') === '1';
@@ -522,6 +524,8 @@
     root.innerHTML = '';
     if (VIEW) { const p = document.createElement('p'); p.className = 'deal'; p.textContent = VT('note'); root.appendChild(p); }
     const mm = (TAKEOUT ? menu.filter(m => /^テイクアウト/.test(m.cat)) : menu.filter(m => !/^テイクアウト/.test(m.cat))).filter(m => m.cat !== 'リクエスト' && !/^【グラス】/.test(m.name));
+    { for (let i = mm.length - 1; i >= 0; i--) if (/^【スタッフ】/.test(mm[i].name)) mm.splice(i, 1);
+      if (STAFF && !TAKEOUT && mm.length) { const c0 = mm[0].cat; menu.filter(m => /^【スタッフ】/.test(m.name)).forEach((m, k) => mm.splice(k, 0, Object.assign({}, m, { cat: c0 }))); } }
     // 黒板メニューの品は、ふだんのカテゴリーにも「黒板メニュー」の印つきで出す
     const BOARD_DUP = { '横浜名物 公珠サンマー麺': '麺類', '馬拉糕（中国風蒸しカステラ）2個': ['小菜・点心', 'デザート'] /* デザートにも（2026-11-23） */, 'ジャスミン柚子の冷茶（茉莉柚茶）': 'ソフトドリンク', '烏蘇（ウースー）ビール 500ml': '瓶ビール・ビアカクテル', 'ハルピンビール': '瓶ビール・ビアカクテル', 'ギネスビール': '瓶ビール・ビアカクテル', '青島スタウト': '瓶ビール・ビアカクテル', '横浜IPAブラック（はま黒）': '瓶ビール・ビアカクテル' };
     // ふだんのカテゴリーの品を、黒板メニューにも出す（ふだんの方に「黒板メニュー」の印）
@@ -641,8 +645,8 @@
           updateBar(); };
         (window._SY[m.name] = window._SY[m.name] || []).push(sync);
         const all = () => window._SY[m.name].forEach(fn => fn());
-        el.querySelector('.plus').onclick = () => { cart[m.name] = Math.min(50, (cart[m.name] || 0) + 1); all(); };
-        minus.onclick = () => { cart[m.name] = Math.max(0, (cart[m.name] || 0) - 1); if (!cart[m.name]) delete cart[m.name]; fixAddon_(m.name); all(); };
+        el.querySelector('.plus').onclick = () => { if (/^【スタッフ】/.test(m.name)) { const t = (prompt(/ドリンク/.test(m.name) ? 'ドリンクの内容を入力してください' : '料理の内容を入力してください') || '').trim(); if (!t) return; (FREE_[m.name] = FREE_[m.name] || []).push(t); } cart[m.name] = Math.min(50, (cart[m.name] || 0) + 1); all(); };
+        minus.onclick = () => { if (FREE_[m.name]) FREE_[m.name].pop(); cart[m.name] = Math.max(0, (cart[m.name] || 0) - 1); if (!cart[m.name]) delete cart[m.name]; fixAddon_(m.name); all(); };
         sync();
         if (SOLD_(m.name)) { el.classList.add('sold'); el.style.opacity = '.55'; const st = el.querySelector('.step'); st.innerHTML = ''; const sb = document.createElement('span'); sb.textContent = ({ en: 'Sold out', zhs: '售罄', zht: '售罄' })[lang] || '売り切れ'; sb.style.cssText = 'display:inline-block;padding:6px 12px;border-radius:8px;background:#555;color:#fff;font-weight:800;font-size:14px;white-space:nowrap'; st.appendChild(sb); if (cart[m.name]) { delete cart[m.name]; updateBar(); } }
         wrap.appendChild(el);
@@ -850,12 +854,12 @@
     rid = rid || (Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
     // お店側（iPad・メール）には日本語の商品名で届く。外国語のお客様は備考の先頭に言語を付ける
     const tag = T('noteTag');
-    const note = (TAKEOUT ? (toDlv ? toDlv : SEAT ? '【お持ち帰り】店内' + SEAT + '番テーブル お帰りの際にお渡し' : '【お持ち帰り】' + toInfo + ' 受取 TEL ' + toTel) : '') + (RESV ? '【ご予約】' + rvName + '様' : '') + (tag ? '【' + tag + '】' : '');
+    const note = (TAKEOUT ? (toDlv ? toDlv : SEAT ? '【お持ち帰り】店内' + SEAT + '番テーブル お帰りの際にお渡し' : '【お持ち帰り】' + toInfo + ' 受取 TEL ' + toTel) : '') + (RESV ? '【ご予約】' + rvName + '様' : '') + (tag ? '【' + tag + '】' : '') + freeNote_();
     const sent = cartItems();
     call(null, { action: 'order', rid, table, items: withGlass(cartItems().map(i => ({ name: i.name, qty: i.qty }))), note })
       .then(r => {
         rid = null;
-        saveHist(r.no, sent); glassQty = null; glassSrv_ = null;
+        saveHist(r.no, sent); glassQty = null; glassSrv_ = null; Object.keys(FREE_).forEach(k => delete FREE_[k]);
         Object.keys(cart).forEach(k => delete cart[k]); Object.keys(addon).forEach(k => delete addon[k]);
         renderMenu();
         $('confirm').hidden = true;
