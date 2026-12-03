@@ -525,7 +525,7 @@
     if (VIEW) { const p = document.createElement('p'); p.className = 'deal'; p.textContent = VT('note'); root.appendChild(p); }
     const mm = (TAKEOUT ? menu.filter(m => /^テイクアウト/.test(m.cat)) : menu.filter(m => !/^テイクアウト/.test(m.cat))).filter(m => m.cat !== 'リクエスト' && !/^【グラス】/.test(m.name));
     { for (let i = mm.length - 1; i >= 0; i--) if (/^【スタッフ】/.test(mm[i].name)) mm.splice(i, 1);
-      if (STAFF && !TAKEOUT && mm.length) { const c0 = mm[0].cat; menu.filter(m => /^【スタッフ】/.test(m.name)).forEach((m, k) => mm.splice(k, 0, Object.assign({}, m, { cat: c0 }))); } }
+      if (STAFF && !TAKEOUT && mm.length) { const c0 = mm[0].cat; menu.filter(m => /^【スタッフ】/.test(m.name)).sort((a, b) => /ドリンク/.test(a.name) - /ドリンク/.test(b.name)).forEach((m, k) => mm.splice(k, 0, Object.assign({}, m, { cat: c0 }))); } }
     // 黒板メニューの品は、ふだんのカテゴリーにも「黒板メニュー」の印つきで出す
     const BOARD_DUP = { '横浜名物 公珠サンマー麺': '麺類', '馬拉糕（中国風蒸しカステラ）2個': ['小菜・点心', 'デザート'] /* デザートにも（2026-11-23） */, 'ジャスミン柚子の冷茶（茉莉柚茶）': 'ソフトドリンク', '烏蘇（ウースー）ビール 500ml': '瓶ビール・ビアカクテル', 'ハルピンビール': '瓶ビール・ビアカクテル', 'ギネスビール': '瓶ビール・ビアカクテル', '青島スタウト': '瓶ビール・ビアカクテル', '横浜IPAブラック（はま黒）': '瓶ビール・ビアカクテル' };
     // ふだんのカテゴリーの品を、黒板メニューにも出す（ふだんの方に「黒板メニュー」の印）
@@ -627,7 +627,7 @@
         if (SETINFO[m.name]) { const si = SETINFO[m.name], inf = el.querySelector('.info'), d = document.createElement('div'); d.style.cssText = 'font-size:12.5px;color:#6b5548;line-height:1.5;margin:3px 0'; const b = document.createElement('div'); b.style.cssText = 'font-weight:700;color:#2a1a14'; b.textContent = si.lead[lang] || si.lead.ja; d.appendChild(b); const c = document.createElement('div'); c.textContent = si.cont[lang] || si.cont.ja; d.appendChild(c); if (si.save) { const s = document.createElement('span'); s.textContent = si.save[lang] || si.save.ja; s.style.cssText = 'display:inline-block;margin-top:3px;padding:1px 7px;border-radius:4px;background:#c0281c;color:#fff;font-size:11.5px;font-weight:700'; d.appendChild(s); } inf.insertBefore(d, inf.querySelector('.price')); }
         const ii = ITEMIMG[m.name] || (ITEMRE.find(([re]) => re.test(m.name)) || [])[1];
         if (ii) { const im = document.createElement('img'); im.className = 'thumb'; im.src = ii + '.webp?v=2'; im.alt = ''; im.loading = 'lazy'; el.prepend(im); }
-        const pe = el.querySelector('.price'); pe.textContent = m.price > 0 ? yen(m.price) : T('askPrice');
+        const pe = el.querySelector('.price'); pe.textContent = m.price > 0 ? yen(m.price) : (/^【スタッフ】/.test(m.name) ? '¥0（＋で内容を入力）' : T('askPrice'));
         if (REGP[m.name] && m.price > 0 && REGP[m.name] > m.price) { pe.textContent = ''; const s = document.createElement('s'); s.textContent = yen(REGP[m.name]); const b = document.createElement('b'); b.className = 'dealp'; b.textContent = yen(m.price); pe.append(s, ' → ', b); }
         const q = el.querySelector('.q'), minus = el.querySelector('.minus');
         const sync = () => { const n = cart[m.name] || 0; q.textContent = n; q.hidden = minus.hidden = n === 0;
