@@ -148,21 +148,82 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261203-1405'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261203-1425'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
-  // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県（2026-12-03 麗珠さんから）
+  // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const SHIP_TB_ = { '0812': '午前中', '1416': '14〜16時', '1618': '16〜18時', '1820': '18〜20時', '1921': '19〜21時' };
+  const shipPf_ = r => (String(r['お届け先住所'] || '').match(/^(北海道|東京都|京都府|大阪府|.{2,3}県)/) || [])[1] || '';
+  const shipDt_ = r => r['お届け希望日'] ? String(r['お届け希望日']).slice(5, 10).replace('-', '/').replace(/^0/, '') + ' ' + (SHIP_TB_[r['時間帯']] || '') : '';
+  const shipLs_ = (k, no, v) => { try { if (v === undefined) return localStorage.getItem('ship' + k + '_' + no); localStorage.setItem('ship' + k + '_' + no, v); } catch (e) { return null; } };
+  const SHIP_VAGUE_ = /伝え済み|後で決める|指定なし/;
+  let shipSig_ = '', shipRows_ = [];
   async function loadShips_() {
     try {
       const d = await call({ api: 'ships', key: KEY });
-      const TB = { '0812': '午前中', '1416': '14〜16時', '1618': '16〜18時', '1820': '18〜20時', '1921': '19〜21時' };
       const rows = (d.list || []).filter(r => r['状態'] === '未発行');
-      $('ships').innerHTML = rows.map(r => {
-        const pf = (String(r['お届け先住所'] || '').match(/^(北海道|東京都|京都府|大阪府|.{2,3}県)/) || [])[1] || '';
-        const dt = r['お届け希望日'] ? String(r['お届け希望日']).slice(5, 10).replace('-', '/').replace(/^0/, '') : '';
-        return '<div style="margin:0 0 10px;padding:10px 14px;border:2px solid #3b82c4;border-radius:10px;background:#eef6ff;font-size:17px;line-height:1.5"><b>🧊 冷凍発送</b>　<b style="font-size:22px;color:#b5262b">' + escS_(pf) + '</b>　' + escS_(r['依頼主名'] || '') + ' 様<br><b>' + escS_(r['品名'] || '（商品の指定なし）') + '</b>' + (dt ? '<br><span style="font-size:14px">お届け希望 ' + escS_(dt) + ' ' + escS_(TB[r['時間帯']] || '') + '</span>' : '') + '</div>';
+      const sig = JSON.stringify(rows.map(r => [r['受付番号'], r['品名'], r['お届け先住所'], r['商品代'], r['お届け希望日'], r['時間帯']]));
+      if (sig === shipSig_) return; // 送料を入力中に消えないよう、変わったときだけ描き直す
+      shipSig_ = sig; shipRows_ = rows;
+      $('ships').innerHTML = rows.map((r, i) => {
+        const dt = shipDt_(r), nm = String(r['品名'] || ''), vague = !nm || SHIP_VAGUE_.test(nm);
+        const it = shipLs_('items', r['受付番号']), gd = shipLs_('goods', r['受付番号']), fe = shipLs_('fee', r['受付番号']);
+        const inS = 'font-size:18px;padding:4px 6px;border:1px solid #888;border-radius:6px';
+        return '<div style="margin:0 0 10px;padding:10px 14px;border:2px solid #3b82c4;border-radius:10px;background:#eef6ff;font-size:17px;line-height:1.5"><b>🧊 冷凍発送</b>　<b style="font-size:22px;color:#b5262b">' + escS_(shipPf_(r)) + '</b>　' + escS_(r['依頼主名'] || '') + ' 様<br><b>' + escS_(nm || '（商品の指定なし）') + '</b>' + (dt ? '<br><span style="font-size:14px">お届け希望 ' + escS_(dt) + '</span>' : '') +
+          '<div style="margin-top:8px">商品 <input class="shipIn" data-k="items" data-i="' + i + '" type="text" placeholder="' + (vague ? '口で聞いた商品を入力（例：金餃子20個入×2、ワンタン×1）' : '') + '" value="' + escS_(it !== null ? it : (vague ? '' : nm)) + '" style="width:100%;box-sizing:border-box;' + inS + '"></div>' +
+          '<div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">商品代 <input class="shipIn" data-k="goods" data-i="' + i + '" type="text" inputmode="numeric" placeholder="0" value="' + escS_(gd !== null ? gd : (Number(r['商品代'] || 0) || '')) + '" style="width:90px;' + inS + '"> 円　送料 <input class="shipIn" data-k="fee" data-i="' + i + '" type="text" inputmode="numeric" placeholder="0" value="' + escS_(fe || '') + '" style="width:90px;' + inS + '"> 円' +
+          '<button type="button" class="shipPr" data-i="' + i + '" style="font-size:16px;padding:8px 14px;border:0;border-radius:8px;background:#3b82c4;color:#fff;font-weight:700">🖨 送料込みの伝票</button></div></div>';
       }).join('');
     } catch (e) {}
+  }
+  const shipNum_ = v => Number(String(v || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[^0-9]/g, '') || 0);
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('shipIn')) { const r = shipRows_[+e.target.dataset.i]; if (r) shipLs_(e.target.dataset.k, r['受付番号'], e.target.value); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.shipPr'); if (!b) return;
+    const r = shipRows_[+b.dataset.i]; if (!r) return;
+    const v = k => document.querySelector('.shipIn[data-k="' + k + '"][data-i="' + b.dataset.i + '"]');
+    if (!v('items') || !String(v('items').value).trim()) { alert('商品を入れてください'); if (v('items')) v('items').focus(); return; }
+    if (!v('fee') || !String(v('fee').value).trim()) { alert('送料を入れてください'); if (v('fee')) v('fee').focus(); return; }
+    shipPrint_(r, shipNum_(v('fee').value), String(v('items').value).trim(), shipNum_(v('goods').value));
+  });
+  function shipCanvas_(r, fee, items, goods) {
+    const W = 384, MAXW = 368, c = document.createElement('canvas'), g = c.getContext('2d');
+    const F = (px, b) => (b ? '700 ' : '') + px + 'px "Hiragino Sans","Noto Sans JP",sans-serif';
+    const L = [];
+    const wrap = (t, px, b) => { g.font = F(px, b); let cur = ''; for (const ch of String(t)) { if (g.measureText(cur + ch).width > MAXW && cur) { L.push({ t: cur, px, b }); cur = '　' + ch; } else cur += ch; } L.push({ t: cur, px, b }); };
+    wrap('■ 冷凍発送', 40, true); wrap('No.' + (r['受付番号'] || ''), 20, false); L.push({ gap: 8 });
+    wrap('ご依頼主：' + (r['依頼主名'] || '') + ' 様', 24, true);
+    wrap('お届け先：' + shipPf_(r) + '　' + (r['お届け先名'] || '') + ' 様', 24, true);
+    const dt = shipDt_(r); if (dt) wrap('お届け希望：' + dt, 22, false);
+    L.push({ line: 1 });
+    String(items).split(/[、,，\n]+/).filter(x => x.trim()).forEach(x => wrap('・' + x.trim(), 26, true));
+    L.push({ line: 1 });
+    L.push({ l: '商品代', r: yen(goods), px: 26 }); L.push({ l: '送料', r: yen(fee), px: 26 }); L.push({ line: 1 }); L.push({ l: '合計', r: yen(goods + fee), px: 36, b: true });
+    let h = 12; L.forEach(x => { h += x.gap || (x.line ? 14 : Math.round(x.px * 1.45)); }); h += 20;
+    c.width = W; c.height = h; g.fillStyle = '#fff'; g.fillRect(0, 0, W, h); g.fillStyle = '#000'; g.strokeStyle = '#000'; g.textBaseline = 'top';
+    let y = 12;
+    L.forEach(x => {
+      if (x.gap) { y += x.gap; return; }
+      if (x.line) { g.lineWidth = 2; g.beginPath(); g.moveTo(8, y + 6); g.lineTo(W - 8, y + 6); g.stroke(); y += 14; return; }
+      g.font = F(x.px, x.b);
+      if (x.l !== undefined) { g.textAlign = 'left'; g.fillText(x.l, 8, y); g.textAlign = 'right'; g.fillText(x.r, W - 8, y); g.textAlign = 'left'; }
+      else g.fillText(x.t, 8, y);
+      y += Math.round(x.px * 1.45);
+    });
+    return c;
+  }
+  function shipPrint_(r, fee, items, goods) {
+    try {
+      const c = shipCanvas_(r, fee, items, goods); const wmm = 48, hmm = wmm * c.height / c.width;
+      const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: [wmm, hmm], orientation: hmm >= wmm ? 'portrait' : 'landscape' });
+      pdf.addImage(c.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, wmm, hmm);
+      const b64 = pdf.output('datauristring').split(',')[1];
+      const STANDALONE = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+      const back = location.origin + location.pathname + '?key=' + encodeURIComponent(KEY) + '&resume=1&v=' + Date.now();
+      location.href = 'siiprintagent://1.0/print?Format=pdf&PaperWidth=58&FitToWidth=yes&CutType=partial&BtKeepConnect=always&ErrorDialog=yes'
+        + (STANDALONE ? '' : '&CallbackSuccess=' + encodeURIComponent(back) + '&CallbackFail=' + encodeURIComponent(back))
+        + '&Data=' + encodeURIComponent(b64);
+    } catch (e) { alert('発送の伝票を作れませんでした：' + e.message); }
   }
   const $ = id => document.getElementById(id);
   const yen = n => '¥' + Number(n).toLocaleString();
