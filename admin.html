@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261203-1445'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261203-1455'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -162,6 +162,10 @@
     try {
       const d = await call({ api: 'ships', key: KEY });
       const rows = (d.list || []).filter(r => r['状態'] === '未発行');
+      // 新しい発送受付が来たら注文と同じ音で知らせる（2026-12-03 麗珠さんから）
+      { let seen = []; try { seen = JSON.parse(localStorage.getItem('shipseen') || '[]'); } catch (e) {}
+        const nw = rows.filter(r => !seen.includes(String(r['受付番号'])));
+        if (nw.length) { beep(); setTimeout(beep, 900); try { localStorage.setItem('shipseen', JSON.stringify(seen.concat(nw.map(r => String(r['受付番号']))).slice(-200))); } catch (e) {} } }
       const sig = JSON.stringify(rows.map(r => [r['受付番号'], r['品名'], r['お届け先住所'], r['商品代'], r['お届け希望日'], r['時間帯']]));
       if (sig === shipSig_) return; // 送料を入力中に消えないよう、変わったときだけ描き直す
       shipSig_ = sig; shipRows_ = rows;
@@ -285,7 +289,7 @@
   function begin() {
     $('start').hidden = true;
     load();
-    loadShips_(); setInterval(loadShips_, 60000);
+    loadShips_(); setInterval(loadShips_, 30000);
     setTimeout(askPrinted_, 1500);
     setInterval(load, 8000);
     // 画面が新しくなっていたら自動で読み込み直す（再読み込みの手間をなくす）
