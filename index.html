@@ -525,7 +525,7 @@
     if (VIEW) { const p = document.createElement('p'); p.className = 'deal'; p.textContent = VT('note'); root.appendChild(p); }
     const mm = (TAKEOUT ? menu.filter(m => /^テイクアウト/.test(m.cat)) : menu.filter(m => !/^テイクアウト/.test(m.cat))).filter(m => m.cat !== 'リクエスト' && !/^【グラス】/.test(m.name));
     { for (let i = mm.length - 1; i >= 0; i--) if (/^【スタッフ】/.test(mm[i].name)) mm.splice(i, 1);
-      if (STAFF && !TAKEOUT && mm.length) { const c0 = mm[0].cat; menu.filter(m => /^【スタッフ】/.test(m.name)).sort((a, b) => /ドリンク/.test(a.name) - /ドリンク/.test(b.name)).forEach((m, k) => mm.splice(k, 0, Object.assign({}, m, { cat: c0 }))); } }
+      if (STAFF && !TAKEOUT && mm.length) { const c0 = 'スタッフ入力'; menu.filter(m => /^【スタッフ】/.test(m.name)).sort((a, b) => /ドリンク/.test(a.name) - /ドリンク/.test(b.name)).forEach((m, k) => mm.splice(k, 0, Object.assign({}, m, { cat: c0 }))); } }
     // 黒板メニューの品は、ふだんのカテゴリーにも「黒板メニュー」の印つきで出す
     const BOARD_DUP = { '横浜名物 公珠サンマー麺': '麺類', '馬拉糕（中国風蒸しカステラ）2個': ['小菜・点心', 'デザート'] /* デザートにも（2026-11-23） */, 'ジャスミン柚子の冷茶（茉莉柚茶）': 'ソフトドリンク', '烏蘇（ウースー）ビール 500ml': '瓶ビール・ビアカクテル', 'ハルピンビール': '瓶ビール・ビアカクテル', 'ギネスビール': '瓶ビール・ビアカクテル', '青島スタウト': '瓶ビール・ビアカクテル', '横浜IPAブラック（はま黒）': '瓶ビール・ビアカクテル' };
     // ふだんのカテゴリーの品を、黒板メニューにも出す（ふだんの方に「黒板メニュー」の印）
