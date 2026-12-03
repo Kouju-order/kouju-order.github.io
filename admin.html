@@ -116,6 +116,7 @@
 <main>
   <div id="err" class="err" hidden></div>
   <button id="printAll" class="printAll" hidden></button>
+  <div id="ships"></div>
   <div id="tables" class="tables"></div>
   <div id="pending" class="grid"></div>
   <h2>完了（直近10件）</h2>
@@ -147,8 +148,22 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261129-1435'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261203-1405'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
+  // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県（2026-12-03 麗珠さんから）
+  const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function loadShips_() {
+    try {
+      const d = await call({ api: 'ships', key: KEY });
+      const TB = { '0812': '午前中', '1416': '14〜16時', '1618': '16〜18時', '1820': '18〜20時', '1921': '19〜21時' };
+      const rows = (d.list || []).filter(r => r['状態'] === '未発行');
+      $('ships').innerHTML = rows.map(r => {
+        const pf = (String(r['お届け先住所'] || '').match(/^(北海道|東京都|京都府|大阪府|.{2,3}県)/) || [])[1] || '';
+        const dt = r['お届け希望日'] ? String(r['お届け希望日']).slice(5, 10).replace('-', '/').replace(/^0/, '') : '';
+        return '<div style="margin:0 0 10px;padding:10px 14px;border:2px solid #3b82c4;border-radius:10px;background:#eef6ff;font-size:17px;line-height:1.5"><b>🧊 冷凍発送</b>　<b style="font-size:22px;color:#b5262b">' + escS_(pf) + '</b>　' + escS_(r['依頼主名'] || '') + ' 様<br><b>' + escS_(r['品名'] || '（商品の指定なし）') + '</b>' + (dt ? '<br><span style="font-size:14px">お届け希望 ' + escS_(dt) + ' ' + escS_(TB[r['時間帯']] || '') + '</span>' : '') + '</div>';
+      }).join('');
+    } catch (e) {}
+  }
   const $ = id => document.getElementById(id);
   const yen = n => '¥' + Number(n).toLocaleString();
   let actx = null, lastMax = 0, loaded = false, busy = false;
@@ -160,6 +175,7 @@
   function begin() {
     $('start').hidden = true;
     load();
+    loadShips_(); setInterval(loadShips_, 60000);
     setTimeout(askPrinted_, 1500);
     setInterval(load, 8000);
     // 画面が新しくなっていたら自動で読み込み直す（再読み込みの手間をなくす）
