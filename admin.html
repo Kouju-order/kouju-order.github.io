@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261203-1440'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261203-1445'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -172,13 +172,22 @@
         return '<div style="margin:0 0 10px;padding:10px 14px;border:2px solid #3b82c4;border-radius:10px;background:#eef6ff;font-size:17px;line-height:1.5"><b>🧊 冷凍発送</b>　<b style="font-size:22px;color:#b5262b">' + escS_(shipPf_(r)) + '</b>　' + escS_(r['依頼主名'] || '') + ' 様<br><b>' + escS_(nm || '（商品の指定なし）') + '</b>' + (dt ? '<br><span style="font-size:14px">お届け希望 ' + escS_(dt) + '</span>' : '') +
           '<div style="margin-top:8px;display:flex;align-items:center;gap:8px">商品 <button type="button" class="shipPick" data-i="' + i + '" style="font-size:16px;padding:6px 12px;border:0;border-radius:8px;background:#b5262b;color:#fff;font-weight:700">🧾 商品をオーダー入力</button></div><div style="margin-top:4px"><input class="shipIn" data-k="items" data-i="' + i + '" type="text" placeholder="' + (vague ? '口で聞いた商品を入力（例：金餃子20個入×2、ワンタン×1）' : '') + '" value="' + escS_(it !== null ? it : (vague ? '' : nm)) + '" style="width:100%;box-sizing:border-box;' + inS + '"></div>' +
           '<div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">商品代 <input class="shipIn" data-k="goods" data-i="' + i + '" type="text" inputmode="numeric" placeholder="0" value="' + escS_(gd !== null ? gd : (Number(r['商品代'] || 0) || '')) + '" style="width:90px;' + inS + '"> 円　送料 <input class="shipIn" data-k="fee" data-i="' + i + '" type="text" inputmode="numeric" placeholder="0" value="' + escS_(fe || '') + '" style="width:90px;' + inS + '"> 円' +
-          '<button type="button" class="shipPr" data-i="' + i + '" style="font-size:16px;padding:8px 14px;border:0;border-radius:8px;background:#3b82c4;color:#fff;font-weight:700">🖨 送料込みの伝票</button></div></div>';
+          '<button type="button" class="shipPr" data-i="' + i + '" style="font-size:16px;padding:8px 14px;border:0;border-radius:8px;background:#3b82c4;color:#fff;font-weight:700">🖨 送料込みの伝票</button><button type="button" class="shipDone" data-i="' + i + '" style="font-size:16px;padding:8px 14px;border:0;border-radius:8px;background:#2e7d32;color:#fff;font-weight:700;margin-left:auto">✅ 送り状発行済</button></div></div>';
       }).join('');
     } catch (e) {}
   }
   const shipNum_ = v => Number(String(v || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[^0-9]/g, '') || 0);
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('shipIn')) { const r = shipRows_[+e.target.dataset.i]; if (r) shipLs_(e.target.dataset.k, r['受付番号'], e.target.value); } });
   document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('.shipPick'); if (p) shipPick_(+p.dataset.i); });
+  // 送り状を出したら押す→「発行済」にしてお知らせを消す（2026-12-03 麗珠さんから）
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('.shipDone'); if (!b) return;
+    const r = shipRows_[+b.dataset.i]; if (!r) return;
+    if (!confirm((r['依頼主名'] || '') + ' 様の送り状を発行済にしますか？（お知らせが消えます）')) return;
+    b.disabled = true; b.textContent = '保存中…';
+    try { await call(null, { action: 'shipState', key: KEY, ids: [r['受付番号']], state: '発行済' }); shipSig_ = ''; await loadShips_(); }
+    catch (err) { alert('保存できませんでした：' + err.message); b.disabled = false; b.textContent = '✅ 送り状発行済'; }
+  });
   // 冷凍品のメニューから数を選んで商品を入れる（2026-12-03 麗珠さんから「オーダー入力で入れたい」）
   let shipMenu_ = null;
   const shipShort_ = n => String(n).replace(/^【冷凍】/, '').replace(/（[^）]*）/g, '').replace(/\s+/g, '');
