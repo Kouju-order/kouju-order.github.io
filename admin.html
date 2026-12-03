@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261203-1425'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261203-1440'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -170,7 +170,7 @@
         const it = shipLs_('items', r['受付番号']), gd = shipLs_('goods', r['受付番号']), fe = shipLs_('fee', r['受付番号']);
         const inS = 'font-size:18px;padding:4px 6px;border:1px solid #888;border-radius:6px';
         return '<div style="margin:0 0 10px;padding:10px 14px;border:2px solid #3b82c4;border-radius:10px;background:#eef6ff;font-size:17px;line-height:1.5"><b>🧊 冷凍発送</b>　<b style="font-size:22px;color:#b5262b">' + escS_(shipPf_(r)) + '</b>　' + escS_(r['依頼主名'] || '') + ' 様<br><b>' + escS_(nm || '（商品の指定なし）') + '</b>' + (dt ? '<br><span style="font-size:14px">お届け希望 ' + escS_(dt) + '</span>' : '') +
-          '<div style="margin-top:8px">商品 <input class="shipIn" data-k="items" data-i="' + i + '" type="text" placeholder="' + (vague ? '口で聞いた商品を入力（例：金餃子20個入×2、ワンタン×1）' : '') + '" value="' + escS_(it !== null ? it : (vague ? '' : nm)) + '" style="width:100%;box-sizing:border-box;' + inS + '"></div>' +
+          '<div style="margin-top:8px;display:flex;align-items:center;gap:8px">商品 <button type="button" class="shipPick" data-i="' + i + '" style="font-size:16px;padding:6px 12px;border:0;border-radius:8px;background:#b5262b;color:#fff;font-weight:700">🧾 商品をオーダー入力</button></div><div style="margin-top:4px"><input class="shipIn" data-k="items" data-i="' + i + '" type="text" placeholder="' + (vague ? '口で聞いた商品を入力（例：金餃子20個入×2、ワンタン×1）' : '') + '" value="' + escS_(it !== null ? it : (vague ? '' : nm)) + '" style="width:100%;box-sizing:border-box;' + inS + '"></div>' +
           '<div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">商品代 <input class="shipIn" data-k="goods" data-i="' + i + '" type="text" inputmode="numeric" placeholder="0" value="' + escS_(gd !== null ? gd : (Number(r['商品代'] || 0) || '')) + '" style="width:90px;' + inS + '"> 円　送料 <input class="shipIn" data-k="fee" data-i="' + i + '" type="text" inputmode="numeric" placeholder="0" value="' + escS_(fe || '') + '" style="width:90px;' + inS + '"> 円' +
           '<button type="button" class="shipPr" data-i="' + i + '" style="font-size:16px;padding:8px 14px;border:0;border-radius:8px;background:#3b82c4;color:#fff;font-weight:700">🖨 送料込みの伝票</button></div></div>';
       }).join('');
@@ -178,6 +178,46 @@
   }
   const shipNum_ = v => Number(String(v || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[^0-9]/g, '') || 0);
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('shipIn')) { const r = shipRows_[+e.target.dataset.i]; if (r) shipLs_(e.target.dataset.k, r['受付番号'], e.target.value); } });
+  document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('.shipPick'); if (p) shipPick_(+p.dataset.i); });
+  // 冷凍品のメニューから数を選んで商品を入れる（2026-12-03 麗珠さんから「オーダー入力で入れたい」）
+  let shipMenu_ = null;
+  const shipShort_ = n => String(n).replace(/^【冷凍】/, '').replace(/（[^）]*）/g, '').replace(/\s+/g, '');
+  async function shipPick_(i) {
+    const r = shipRows_[i]; if (!r) return;
+    if (!shipMenu_) { try { const m = await call({ api: 'menu' }); shipMenu_ = (Array.isArray(m) ? m : (m.menu || [])).filter(x => x.cat === 'テイクアウト 冷凍'); } catch (e) { alert('メニューを読めませんでした：' + e.message); return; } }
+    let sel = null; try { sel = JSON.parse(shipLs_('sel', r['受付番号']) || 'null'); } catch (e) { sel = null; }
+    if (!sel) { sel = {}; String(r['品名'] || '').split('、').forEach(p => { const mm = p.match(/^(.+?)×(\d+)$/); const hit = mm && shipMenu_.find(m => shipShort_(m.name) === shipShort_(mm[1])); if (hit) sel[hit.name] = Number(mm[2]); }); }
+    const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+    const bx = document.createElement('div'); bx.style.cssText = 'background:#fff;border-radius:12px;width:min(640px,94vw);max-height:90vh;display:flex;flex-direction:column;font-size:17px;overflow:hidden';
+    const hd = document.createElement('div'); hd.style.cssText = 'padding:12px 16px;background:#b5262b;color:#fff;font-weight:700;font-size:19px'; hd.textContent = '🧊 ' + (r['依頼主名'] || '') + ' 様の商品（' + shipPf_(r) + '）';
+    const ls = document.createElement('div'); ls.style.cssText = 'overflow:auto;padding:6px 12px;flex:1';
+    const ft = document.createElement('div'); ft.style.cssText = 'padding:10px 16px;border-top:1px solid #ddd;display:flex;align-items:center;gap:10px;flex-wrap:wrap';
+    const tot = document.createElement('b'); tot.style.cssText = 'font-size:22px;margin-right:auto';
+    const bt = (t, bg) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.style.cssText = 'font-size:18px;padding:10px 18px;border:0;border-radius:8px;font-weight:700;background:' + bg + ';color:' + (bg === '#eee' ? '#333' : '#fff'); return x; };
+    const cancel = bt('やめる', '#eee'), ok = bt('決定', '#3b82c4');
+    const sum = () => shipMenu_.reduce((a, m) => a + (sel[m.name] || 0) * Number(m.price || 0), 0);
+    const draw = () => {
+      ls.innerHTML = '';
+      shipMenu_.forEach(m => {
+        const q = sel[m.name] || 0, row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #eee' + (q ? ';background:#fff5e6' : '');
+        const nm = document.createElement('div'); nm.style.cssText = 'flex:1;line-height:1.3'; nm.innerHTML = '<b>' + escS_(String(m.name).replace(/^【冷凍】/, '')) + '</b><br><span style="color:#666;font-size:15px">' + yen(Number(m.price || 0)) + '</span>';
+        const mi = bt('－', '#888'), pl = bt('＋', '#b5262b'), qv = document.createElement('b'); qv.style.cssText = 'min-width:32px;text-align:center;font-size:22px'; qv.textContent = q;
+        mi.style.padding = pl.style.padding = '6px 16px';
+        mi.onclick = () => { sel[m.name] = Math.max(0, q - 1); draw(); }; pl.onclick = () => { sel[m.name] = q + 1; draw(); };
+        row.append(nm, mi, qv, pl); ls.appendChild(row);
+      });
+      tot.textContent = '商品代 ' + yen(sum());
+    };
+    cancel.onclick = () => ov.remove();
+    ok.onclick = () => {
+      const items = shipMenu_.filter(m => sel[m.name] > 0).map(m => shipShort_(m.name) + '×' + sel[m.name]).join('、');
+      const set = (k, v) => { const el = document.querySelector('.shipIn[data-k="' + k + '"][data-i="' + i + '"]'); if (el) el.value = v; shipLs_(k, r['受付番号'], v); };
+      set('items', items); set('goods', String(sum())); shipLs_('sel', r['受付番号'], JSON.stringify(sel)); ov.remove();
+      const fe = document.querySelector('.shipIn[data-k="fee"][data-i="' + i + '"]'); if (fe && !fe.value) fe.focus();
+    };
+    ft.append(tot, cancel, ok); bx.append(hd, ls, ft); ov.appendChild(bx); document.body.appendChild(ov); draw();
+  }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.shipPr'); if (!b) return;
     const r = shipRows_[+b.dataset.i]; if (!r) return;
