@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261203-1455'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261204-1850'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -908,7 +908,7 @@
   let memDay_ = new Date().toDateString();
   function dayRoll_() { const t = new Date().toDateString(); if (t === memDay_) return; memDay_ = t; Object.keys(ackMem_).forEach(k => delete ackMem_[k]); Object.keys(paidMem).forEach(k => delete paidMem[k]); }
   function show(d) {
-    dayRoll_();
+    dayRoll_(); freePrice_(d);
     // 「未対応に戻す」を押した注文は、サーバーの返事を待たずにすぐ上の一覧に戻して見せる
     lastD = d; learnSlips(d);
     { const pr = getPrinted(); const now = Date.now();
@@ -1164,6 +1164,23 @@
     document.body.appendChild(bx);
   }
 
+  // 従業員の自由入力（料理・ドリンク）の値段を、備考から合計・会計に入れる（2026-12-04 麗珠さんから）
+  function freePrice_(d) {
+    ['pending', 'done'].forEach(k => (d[k] || []).forEach(o => {
+      if (o._fp) return; o._fp = 1;
+      const note = String(o.note || ''); let add = 0;
+      [['料理', /✏️料理 ([¥￥\d,・]+)/], ['ドリンク', /✏️ドリンク ([¥￥\d,・]+)/]].forEach(([w, re]) => {
+        const m = note.match(re); if (!m) return;
+        const am = m[1].split('・').map(x => Number(x.replace(/[^\d]/g, ''))).filter(x => x > 0); if (!am.length) return;
+        const lines = am.map(a => w + ' ¥' + a.toLocaleString() + ' × 1');
+        am.forEach(a => { priceOf_['【スタッフ】' + w + ' ¥' + a.toLocaleString()] = a; add += a; });
+        const rep = (s, pre) => String(s || '').split('\n').map(l => new RegExp('^' + pre + w + ' × \\d+$').test(l.trim()) ? lines.map(x => pre + x).join('\n') : l).join('\n');
+        o.items = rep(o.items, '【スタッフ】');
+        ['slip', 'slipFood', 'slipDrink'].forEach(f => { if (o[f]) o[f] = rep(o[f], ''); });
+      });
+      if (add) o.total = Number(o.total || 0) + add;
+    }));
+  }
   // ===== 分けて会計：その席の品を1品ずつ並べ、払う人の分だけ選んで会計伝票を出す =====
   var priceOf_ = {};
   function splitKey_(t) { return 'kouju_split_' + new Date().toDateString() + '_' + t; }
