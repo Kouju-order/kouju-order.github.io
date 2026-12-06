@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261206-1700'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261206-1705'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -421,14 +421,15 @@
       const name = (isAdd ? (/^\s*＋/.test(raw) && prevBox_ ? '　　' : '　') : '・') + (m ? m[1] : raw).trim().replace(/^持\)/, '持 '), q = m ? Number(m[2]) : 0, qu = /予約】/.test(raw) ? '名' : ''; // 予約は「×2名」（2026-11-29）
       prevBox_ = /^\s*□/.test(raw) || (prevBox_ && /^\s*＋/.test(raw));
       const ind = g.measureText('・').width;
-      const segs = name.split(HL).map((t, i) => ({ t, hl: i % 2 === 1 })).filter(s => s.t);
+      // 予約の伝票は「【席予約】／日にち・時間／ディナー」で改行して読みやすくする（2026-12-06 麗珠さんから）
+      const segs = (/予約】/.test(raw) ? name.replace(/^(・【[^】]*予約】)\s*/, '$1\n').replace(/\s+(ディナー|ランチ)/, '\n$1') : name).split(HL).map((t, i) => ({ t, hl: i % 2 === 1 })).filter(s => s.t);
       const rows = [[]]; let wsum = 0;
       const lim = () => MAXW - (rows.length > 1 ? ind : 0);
       const add = (t, hl, w) => { const r = rows[rows.length - 1]; const last = r[r.length - 1]; if (!hl && last && !last.hl) last.t += t; else r.push({ t, hl }); wsum += w; };
       const nl = () => { rows.push([]); wsum = 0; };
       segs.forEach(sg => {
         if (sg.hl) { const big = /大\)|大）/.test(sg.t); if (big) g.font = font(px + 14, true); const w = g.measureText(sg.t).width + (big ? 40 : 24); if (big) g.font = font(px, true); if (wsum + w > lim() && rows[rows.length - 1].length) nl(); add(sg.t, true, w); }
-        else for (const ch of sg.t) { const w = g.measureText(ch).width; if (wsum + w > lim()) nl(); add(ch, false, w); }
+        else for (const ch of sg.t) { if (ch === '\n') { nl(); continue; } const w = g.measureText(ch).width; if (wsum + w > lim()) nl(); add(ch, false, w); }
       });
       if (q) { g.font = font(q >= 2 ? px + 4 : px, true); const qw = g.measureText('×' + q + qu).width + (q >= 2 ? 24 : 10); g.font = font(px, true); if (wsum + qw > lim()) nl(); }
       // 同じ商品の折り返しは行間を詰め、商品と商品の間は広く空ける
