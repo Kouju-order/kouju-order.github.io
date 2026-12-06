@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261204-1850'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261206-1700'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -448,7 +448,9 @@
       wrap('合計 ' + cm[7] + '（税込）', 26, false);
       if (cm[8]) wrap('ご要望：' + cm[8], 26, true);
     } else if (dlv) { if (dlv.rest && part !== 'drink') { lines.push(['', 8, false]); wrap(dlv.rest, 26, true); } }
-    else if (o.note && part !== 'drink' && part !== 'bill') { lines.push(['', 8, false]); wrap('備考：' + o.note, 26, true); }
+    else if (o.note && part !== 'drink' && part !== 'bill') { lines.push(['', 8, false]);
+      // 電話番号は途中で折り返さないよう、TELから下の行に分けてハイフンを入れる（2026-12-06 麗珠さんから）
+      String(o.note).replace(/\s*TEL\s*([\d-]+)/, (m0, tl) => '\nTEL ' + (/^\d{11}$/.test(tl) ? tl.replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3') : /^\d{10}$/.test(tl) ? tl.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : tl)).split('\n').forEach((ln, k) => wrap((k ? '' : '備考：') + ln.trim(), 26, true)); }
     lines.push(['—', 14, false]);
     // 伝票が何枚かに分かれるときは、どの伝票にも「何枚目か」と注文全体の合計を出す
     // 台所の伝票には金額を出さない（金額は会計伝票で見る）。何枚かに分かれるときは何枚目かだけ出す
@@ -1059,21 +1061,23 @@
         mi.type = pl.type = 'button'; mi.textContent = '−'; pl.textContent = '＋'; n.textContent = String(a.q);
         [mi, pl].forEach(b => { b.style.cssText = 'width:46px;height:46px;font-size:24px;border-radius:50%;border:1px solid #ccc;background:#fff;color:#231f1c;padding:0'; });
         n.style.cssText = 'min-width:30px;text-align:center;font-size:22px';
-        if (add) pl.style.visibility = 'hidden'; // トッピングだけの追加はしない（どの麺の分か分からなくなるので）
+        if (add || /^【スタッフ】/.test(a.name)) pl.style.visibility = 'hidden'; // トッピングだけの追加はしない（どの麺の分か分からなくなるので）
         mi.onclick = () => { if (busy_) return; const s = a.src[a.src.length - 1];
           if (!confirm(a.name.replace(/^【[^】]*】/, '') + ' を1つ取り消しますか？（No.' + s.o.no + ' から）')) return;
           busy_ = true; n.textContent = '⏳';
           call(null, { action: 'cancelItems', key: KEY, no: s.o.no, cut: [{ i: s.i, q: 1 }] }).then(() => { busy_ = false; refresh(); })
             .catch(e => { busy_ = false; alert((e && e.message) || '取り消せませんでした。もう一度押してください'); draw(); }); };
+        // ＋は数を入れて追加。伝票は出さない（ドリンクの追加が多いため。2026-12-05 麗珠さんから）
         pl.onclick = () => { if (busy_) return;
-          if (!confirm(a.name + ' を1つ追加注文しますか？（伝票が出ます）')) return;
+          const ans = prompt(a.name + ' をいくつ追加しますか？（伝票は出ません）', '1'); if (ans === null) return;
+          const qty = Math.min(50, Number(String(ans).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[^0-9]/g, '')) || 0); if (!qty) return;
           busy_ = true; n.textContent = '⏳';
-          call(null, { action: 'order', rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), table: t, items: [{ name: a.name, qty: 1 }], note: '' })
-            .then(() => { busy_ = false; refresh(); })
+          call(null, { action: 'order', rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), table: t, items: [{ name: a.name, qty }], note: '' })
+            .then(res => { if (res && res.no) markPrinted([res.no]); busy_ = false; refresh(); })
             .catch(e => { busy_ = false; alert((e && e.message) || '追加できませんでした。もう一度押してください'); draw(); }); };
         row.append(nm, mi, n, pl); list.appendChild(row);
       });
-      bx.querySelector('.tes').textContent = '−：取り消し（合計も減ります）　＋：同じ品を追加注文（伝票が出ます）'; bx.querySelector('.tes').style.cssText = 'font-size:14px;color:#666;margin:8px 0';
+      bx.querySelector('.tes').textContent = '−：取り消し（合計も減ります）　＋：同じ品を数を入れて追加（伝票は出ません）'; bx.querySelector('.tes').style.cssText = 'font-size:14px;color:#666;margin:8px 0';
     };
     draw();
   }
