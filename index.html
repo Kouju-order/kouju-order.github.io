@@ -663,7 +663,7 @@
         const gh = document.createElement('h3'); gh.className = 'grp'; gh.textContent = C(gname); tx.appendChild(gh); hd.appendChild(tx); sec.appendChild(hd);
         const note = s => { const p = document.createElement('p'); p.className = 'deal'; p.textContent = s; sec.appendChild(p); };
         const mk = (label, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.style.margin = '8px 0'; b.textContent = label; b.onclick = fn; sec.appendChild(b); };
-        if (kind === 'rsv') { if (CRAB_DONE) { note(RS('intro2')); const cd = document.createElement('p'); cd.className = 'deal'; cd.style.cssText = 'white-space:pre-line;line-height:1.7'; cd.textContent = RS('crabDone'); sec.appendChild(cd); sec.appendChild(window.RSVMEDIA('crab')); mk('🦀 ' + RS('crabBtn'), () => openRsv('crab')); } else { note(RS('intro')); sec.appendChild(window.RSVMEDIA('crab')); mk('🦀 ' + RS('crab'), () => openRsv('crab')); } sec.appendChild(window.RSVMEDIA('osechi')); mk('🎍 ' + RS('osechi'), () => openRsv('osechi')); }
+        if (kind === 'rsv') { if (CRAB_DONE) { if (!OSE_DONE) note(RS('intro2')); const cd = document.createElement('p'); cd.className = 'deal'; cd.style.cssText = 'white-space:pre-line;line-height:1.7'; cd.textContent = RS('crabDone'); sec.appendChild(cd); sec.appendChild(window.RSVMEDIA('crab')); mk('🦀 ' + RS('crabBtn'), () => openRsv('crab')); } else { note(RS('intro')); sec.appendChild(window.RSVMEDIA('crab')); mk('🦀 ' + RS('crab'), () => openRsv('crab')); } if (OSE_DONE) { const od = document.createElement('p'); od.className = 'deal'; od.style.cssText = 'white-space:pre-line;line-height:1.7'; od.textContent = RS('oseDone'); sec.appendChild(od); sec.appendChild(window.RSVMEDIA('osechi')); } else { sec.appendChild(window.RSVMEDIA('osechi')); mk('🎍 ' + RS('osechi'), () => openRsv('osechi')); } }
         else if (STAFF) { note('今選んでいるテーブルのお客様のお持ち帰りを入れます。伝票に「店内○番テーブル お帰りの際にお渡し」と出ます。'); mk('🥡 このテーブルのお持ち帰りを入れる', () => { if (!table) { $('askTable').hidden = false; return; } location.href = location.pathname + '?takeout=1&bystaff=1&seat=' + encodeURIComponent(table); }); }
         else { note(RS('toIntro')); mk('🥡 ' + RS('toBtn'), () => { window.open(location.pathname + '?takeout=1' + (table && !RESV ? '&seat=' + encodeURIComponent(table) : ''), '_blank'); }); }
         root.appendChild(sec); usedGroups.push(gname);
@@ -940,6 +940,10 @@
     zht: { intro: '接受大閘蟹・年菜預約。提交即完成預約，僅在預約已滿時店家會致電聯繫。', crab: '大閘蟹預約', osechi: '年菜預約', toIntro: '外帶請使用外帶專用頁面。', toBtn: '打開外帶頁面', name: '姓名', tel: '電話', date: '希望日期', rdate: '取貨日期', time: '希望時間', ppl: '人數', male: '公蟹（隻）', female: '母蟹（隻）', qty: '數量', memo: '要求（可不填）', send: '提交預約', close: '關閉', need: '請填寫姓名・電話・日期', ok: '已收到預約，期待您的光臨。（僅在預約已滿時店家會致電聯繫）', fail: '發送失敗，請致電 045-298-9091', wed: '週三休息' } };
   // 2026年の上海蟹は終了。入荷のご案内を希望する方を「上海蟹ご案内リスト」に登録する（2026-11-23 麗珠さんから）
   const CRAB_DONE = true;
+  // 2027年のおせちは完売（2026-12-07 麗珠さんから）。予約ボタンを出さず、完売御礼とお受け取り・お届けの案内を出す
+  const OSE_DONE = true;
+  const OSE_DONE_T = {"ja":"🎍 完売御礼\n2027年の中華おせちは、おかげさまで完売いたしました。\nたくさんのご予約を、誠にありがとうございました。\n\n店頭受け取りでご予約のお客様は、\n12/31（木）12:30〜16:00に店頭でお受け取りください。\n配達でご予約のお客様には、12/31（木）午後から順次お届けに参ります。","en":"🎍 Sold out — thank you!\nOur Chinese-style osechi for New Year 2027 is completely sold out. Thank you very much for your orders.\n\nIn-store pickup: please come on Dec 31 (Thu), 12:30–16:00.\nDelivery: we will deliver in turn from the afternoon of Dec 31 (Thu).","zhs":"🎍 感谢惠顾，已售罄\n2027年的中式年菜（御节料理）已全部售罄，衷心感谢大家的预订。\n\n到店取货的顾客：请于12/31（周四）12:30〜16:00到店取货。\n配送的顾客：将于12/31（周四）下午起依次为您送达。","zht":"🎍 感謝惠顧，已售罄\n2027年的中式年菜（御節料理）已全部售罄，衷心感謝大家的預訂。\n\n到店取貨的顧客：請於12/31（週四）12:30〜16:00到店取貨。\n配送的顧客：將於12/31（週四）下午起依序為您送達。"};
+  ['ja', 'en', 'zhs', 'zht'].forEach(k => { if (RT[k]) RT[k].oseDone = OSE_DONE_T[k]; });
   Object.assign(RT.ja, { intro2: '中華おせち（12/31店頭受取）のご予約を承ります。送っていただいた内容でご予約完了です。ご予約がいっぱいの場合のみ、お店からお電話いたします。', crabList: '上海蟹ご案内リスト', crabBtn: '入荷のご案内を希望する', crabSend: '上海蟹ご案内リストに登録する', crabOk: 'ご登録ありがとうございます。入荷が決まり次第、ご案内いたします。', crabNeed: 'お名前・電話番号と、オス・メスのご希望の数を入れてください', male: 'オス（匹）', female: 'メス（匹）',
     crabDone: '🦀 上海蟹　2026年の販売は終了いたしました\n本年も多くのご注文を賜り、誠にありがとうございました。\n次回の入荷は、2027年10月下旬頃を予定しております。\n\n上海蟹は、1年のうち約20日間しかご提供できない季節限定の食材です。近年、「入荷が決まったら知らせてほしい」とのお声を多くいただくようになりました。\n\nそこで、ご希望のお客様を「上海蟹ご案内リスト」にご登録いただけるようにいたしました。入荷が決まり次第、その年の大きさ・価格・販売期間をご案内いたします。\n\nご登録の際は、オス・メスそれぞれのご希望の数もあわせてお知らせください。こちらは仕入れ数の目安とさせていただくためのもので、実際のご予約の際に変更していただくことももちろん可能です。' });
   Object.assign(RT.en, { intro2: 'We take reservations for New Year osechi (pickup on Dec 31). Your reservation is complete once sent. We will call you only if we are fully booked.', crabList: 'Shanghai Crab Notification List', crabBtn: 'Notify me when crabs arrive', crabSend: 'Join the notification list', crabOk: 'Thank you for registering. We will contact you as soon as the arrival is confirmed.', crabNeed: 'Please enter your name, phone, and how many male / female crabs you would like', male: 'Male crabs', female: 'Female crabs',
@@ -1119,7 +1123,7 @@
   (function () {
     const q = new URLSearchParams(location.search);
     // おせちのチラシのQR（?rsv=osechi）：おせちの予約フォームをすぐ開く
-    if (q.get('rsv') === 'osechi') { $('askTable').hidden = true; openRsv('osechi'); return; }
+    if (q.get('rsv') === 'osechi' && !OSE_DONE) { $('askTable').hidden = true; openRsv('osechi'); return; }
     if (q.get('rsv') !== 'crab') return;
     $('askTable').hidden = true;
     openRsv('crab');
