@@ -1123,6 +1123,8 @@
   (function () {
     const q = new URLSearchParams(location.search);
     // おせちのチラシのQR（?rsv=osechi）：おせちの予約フォームをすぐ開く
+    // 完売後にチラシのQRから来た方：テーブル番号は聞かず、完売御礼の案内まで画面を動かす
+    if (q.get('rsv') === 'osechi' && OSE_DONE) { $('askTable').hidden = true; let n = 0; const go = () => { const sec = [...document.querySelectorAll('section.group')].find(x => x.dataset.group === '季節料理のご予約'); if (sec) sec.scrollIntoView(); else if (n++ < 20) setTimeout(go, 500); }; setTimeout(go, 800); return; }
     if (q.get('rsv') === 'osechi' && !OSE_DONE) { $('askTable').hidden = true; openRsv('osechi'); return; }
     if (q.get('rsv') !== 'crab') return;
     $('askTable').hidden = true;
