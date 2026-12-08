@@ -641,12 +641,13 @@
                 b.style.cssText = 'padding:6px 10px;border-radius:999px;font-size:13px;line-height:1.2;border:1px solid ' + (c ? '#c0281c' : '#ccc') + ';background:' + (c ? '#fdecea' : '#fff') + ';color:#2a1a14;font-weight:' + (c ? '800' : '500');
                 b.textContent = (c ? '✓ ' : '＋') + ADN_(ad.name) + (c > 1 || (c && n > 1) ? ' ×' + c : '') + '　' + yen(ad.price);
                 // 押すたびに 1→2→…→麺の数→0（なし）と変わる
-                b.onclick = e => { e.stopPropagation(); const a = addon[m.name] = addon[m.name] || {}; a[ad.name] = c >= n ? 0 : c + 1; fixAddon_(m.name); all(); };
+                // 無料小ライスなど「無料」の追加は、1回押すと麺の数と同じ数が付き、もう一度押すと1つずつ減る（2026-12-08 麗珠さんから）
+                b.onclick = e => { e.stopPropagation(); const a = addon[m.name] = addon[m.name] || {}; a[ad.name] = /無料/.test(ad.name) ? (c ? c - 1 : n) : (c >= n ? 0 : c + 1); fixAddon_(m.name); all(); };
                 box.appendChild(b); }); } }
           updateBar(); };
         (window._SY[m.name] = window._SY[m.name] || []).push(sync);
         const all = () => window._SY[m.name].forEach(fn => fn());
-        el.querySelector('.plus').onclick = () => { if (/^【スタッフ】/.test(m.name)) { const t = Number(String(prompt((/ドリンク/.test(m.name) ? 'ドリンク' : '料理') + 'の値段を入力してください（数字だけ）') || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[^0-9]/g, '')); if (!t) return; (FREE_[m.name] = FREE_[m.name] || []).push(t); } cart[m.name] = Math.min(50, (cart[m.name] || 0) + 1); all(); };
+        el.querySelector('.plus').onclick = () => { if (/^【スタッフ】/.test(m.name)) { const t = Number(String(prompt((/ドリンク/.test(m.name) ? 'ドリンク' : '料理') + 'の値段を入力してください（数字だけ）') || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[^0-9]/g, '')); if (!t) return; (FREE_[m.name] = FREE_[m.name] || []).push(t); } const was_ = cart[m.name] || 0; cart[m.name] = Math.min(50, was_ + 1); { const a = addon[m.name]; if (a) Object.keys(a).forEach(k => { if (/無料/.test(k) && a[k] === was_) a[k] = cart[m.name]; }); } all(); };
         minus.onclick = () => { if (FREE_[m.name]) FREE_[m.name].pop(); cart[m.name] = Math.max(0, (cart[m.name] || 0) - 1); if (!cart[m.name]) delete cart[m.name]; fixAddon_(m.name); all(); };
         sync();
         if (SOLD_(m.name)) { el.classList.add('sold'); el.style.opacity = '.55'; const st = el.querySelector('.step'); st.innerHTML = ''; const sb = document.createElement('span'); sb.textContent = ({ en: 'Sold out', zhs: '售罄', zht: '售罄' })[lang] || '売り切れ'; sb.style.cssText = 'display:inline-block;padding:6px 12px;border-radius:8px;background:#555;color:#fff;font-weight:800;font-size:14px;white-space:nowrap'; st.appendChild(sb); if (cart[m.name]) { delete cart[m.name]; updateBar(); } }
