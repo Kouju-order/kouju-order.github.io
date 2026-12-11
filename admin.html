@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261206-1715'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261211-1405'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -433,10 +433,14 @@
         if (sg.hl) { const big = /大\)|大）/.test(sg.t); if (big) g.font = font(px + 14, true); const w = g.measureText(sg.t).width + (big ? 40 : 24); if (big) g.font = font(px, true); if (wsum + w > lim() && rows[rows.length - 1].length) nl(); add(sg.t, true, w); }
         else brk_(sg.t).forEach(tk => { if (tk === '\n') { nl(); return; } const tw = g.measureText(tk).width; if (wsum > g.measureText('・').width * 1.5 && wsum + tw > lim()) nl(); for (const ch of tk) { const w = g.measureText(ch).width; if (wsum + w > lim()) nl(); add(ch, false, w); } });
       });
-      if (q) { g.font = font(q >= 2 ? px + 4 : px, true); const qw = g.measureText('×' + q + qu).width + (q >= 2 ? 24 : 10); g.font = font(px, true); if (wsum + qw > lim()) nl(); }
+      let qw = 0; if (q) { g.font = font(q >= 2 ? px + 4 : px, true); qw = g.measureText('×' + q + qu).width + (q >= 2 ? 24 : 10); g.font = font(px, true); if (wsum + qw > lim()) nl(); }
+      // 会計伝票は、品ごとの金額を右はしに小さく出す（入りきらないときは下の行に）
+      let amt = '', amtOwn = false;
+      if (part === 'bill' && o._px) { const up = o._px[(m ? m[1] : raw).trim()]; if (up > 0) { amt = yen(up * (q || 1)); g.font = font(20, false); const aw = g.measureText(amt).width; g.font = font(px, true); amtOwn = (rows.length > 1 ? ind : 0) + wsum + qw + 16 + aw > MAXW; } }
       // 同じ商品の折り返しは行間を詰め、商品と商品の間は広く空ける
       // 大きい「(大)」がある行は、上下に少し余白を足して前後の行と重ならないようにする
-      rows.forEach((r, i) => { const big = r.some(s => s.hl && /大\)|大）/.test(s.t)); if (big) lines.push(['', 10, false]); lines.push(['@', px, true, i ? ind : 0, i === rows.length - 1 ? q : 0, r, (i < rows.length - 1 ? 1.08 : (part === 'bill' ? 1.25 : 1.35)) + (big ? 12 / px : 0), qu]); });
+      rows.forEach((r, i) => { const big = r.some(s => s.hl && /大\)|大）/.test(s.t)); if (big) lines.push(['', 10, false]); lines.push(['@', px, true, i ? ind : 0, i === rows.length - 1 ? q : 0, r, (i < rows.length - 1 ? 1.08 : (part === 'bill' ? 1.25 : 1.35)) + (big ? 12 / px : 0), qu, i === rows.length - 1 && !amtOwn ? amt : '']); });
+      if (amt && amtOwn) lines.push(['$' + amt, 20, false, 0, 0, null, 1.15]);
       lines.push(['', part === 'bill' ? 2 : 34, false]);
     });
     // 上海蟹の予約は、名前・日時・数を見やすく並べ、匹数は白抜きにする（グラム数と見間違えないように）
@@ -467,9 +471,10 @@
     g.fillStyle = '#000'; g.textBaseline = 'top';
     let y = TOPM + pad;
     const box = (s, x, y, px) => { const w = g.measureText(s).width + 14; g.fillRect(x, y - 4, w, px + 8); g.fillStyle = '#fff'; g.fillText(s, x + 7, y); g.fillStyle = '#000'; return w; };
-    lines.forEach(([t, px, bold, ind, q, segs, lh, qu]) => {
+    lines.forEach(([t, px, bold, ind, q, segs, lh, qu, amt]) => {
       g.font = font(px, bold);
       if (t === '—') { g.fillRect(pad, y + px / 2, W - pad * 2, 2); }
+      else if (!segs && /^\$/.test(t)) { const s = t.slice(1); g.fillText(s, W - pad - g.measureText(s).width, y); }
       else {
         let x = pad + (ind || 0);
         if (segs) segs.forEach(sg => { if (sg.hl) { const big = /大\)|大）/.test(sg.t); if (big) { g.font = font(px + 14, bold); x += box(sg.t, x + 5, y - 7, px + 14) + 14; g.font = font(px, bold); } else x += box(sg.t, x + 5, y, px) + 10; } else { g.fillText(sg.t, x, y); x += g.measureText(sg.t).width; } });
@@ -479,6 +484,7 @@
           if (q >= 2) { g.font = font(px + 4, true); const w = g.measureText('×' + q + (qu || '')).width + 14; g.fillRect(qx, y - 4, w, px + 8); g.fillStyle = '#fff'; g.fillText('×' + q + (qu || ''), qx + 7, y - 2); g.fillStyle = '#000'; }
           else g.fillText('×' + q + (qu || ''), qx, y);
         }
+        if (amt) { g.font = font(20, false); g.fillText(amt, W - pad - g.measureText(amt).width, y + px - 20); }
       }
       y += px * (lh || 1.35);
     });
@@ -837,11 +843,28 @@
       : n ? '🖨 残りの伝票 ' + n + '枚を印刷する（ここを押す）' : '🖨 出なかったら：さっきの伝票をもう一度';
   }
   setInterval(restBar_, 2000);
+  // 会計伝票に品ごとの金額を小さく出すための「伝票の品名 → 1つの値段」（値段表にある品だけ。2026-12-11 麗珠さんから）
+  function billPx_(run) {
+    const px = {};
+    if (!Object.keys(priceOf_).length) return px;
+    run.forEach(o => {
+      const full = String(o.items || '').split('\n').filter(s => s.trim());
+      const sl = String(o.slip || shortItems(o.items)).split('\n').filter(s => s.trim());
+      full.forEach((raw, i) => {
+        const m = raw.match(/^(.*?)\s×\s(\d+)$/); const name = (m ? m[1] : raw).trim(); const p = priceOf_[name];
+        if (p == null || !(p > 0)) return;
+        const keys = [name, shortItems(name)];
+        if (sl.length === full.length) { const sm = (sl[i] || '').match(/^(.*?)\s×\s(\d+)$/); keys.push((sm ? sm[1] : (sl[i] || '')).trim()); }
+        keys.forEach(k => { k = String(k).trim(); if (k && px[k] == null) px[k] = p; });
+      });
+    });
+    return px;
+  }
   function printBill(t, r) {
     try {
       const run = r.run.slice().sort((a, b) => atOf(a) - atOf(b));
       const o = { table: t, no: run.map(x => x.no).join('・'), time: run[0].time + '〜' + run[run.length - 1].time, total: r.sum,
-        _txt: menuSort_(sumLines(run.map(x => x.slip || shortItems(x.items))), run) };
+        _txt: menuSort_(sumLines(run.map(x => x.slip || shortItems(x.items))), run), _px: billPx_(run) };
       sendBill_(o);
     } catch (e) { alert('会計伝票を作れませんでした：' + e.message); }
   }
