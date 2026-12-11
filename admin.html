@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261211-1405'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261211-1510'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -722,7 +722,8 @@
       else if (both) out[0] = ['drink', o.slipDrink + '\n' + gNote];
       gy.forEach(g => out.push(['gyoza', g.join('\n')]));
     }
-    else out.push([both ? 'food' : null, food]);
+    // 餃子がない注文でも、ランチのセットは中身を「□」で並べる（2026-12-11 麗珠さんから：DのFセットが1行で出ていた）
+    else out.push([both ? 'food' : null, other.join('\n')]);
     // デリバリーの注文は、配達員さんに渡す袋に貼る1枚（全部の品を1枚に）を最後に足す
     if (dlvOf_(o)) out.push(['bag', o.slip || shortItems(o.items)]);
     return out;
