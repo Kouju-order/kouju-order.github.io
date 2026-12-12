@@ -323,6 +323,8 @@
   // 黒板メニューの白酒ミニボトルは、どれもワンショット（1杯）¥600。お客様には「〇〇 ワンショット」と出す。伝票・注文の記録は元の名前のまま
   ['紅星二鍋頭', '牛欄山', '江小白', '孔府家酒', '黄鶴楼', '烟台古酿', '老龍口'].forEach(b => { const k = b + '（ミニボトル）'; JDISP[k] = b + ' ワンショット';
     if (typeof I !== 'undefined' && I.items && I.items[k]) { const it = I.items[k]; I.items[k] = { en: it.en ? String(it.en).replace(/\s*\(mini bottle\)/i, '') + ' (1 shot)' : it.en, zhs: it.zhs ? String(it.zhs).replace('（小瓶）', '') + ' 单杯' : it.zhs, zht: it.zht ? String(it.zht).replace('（小瓶）', '') + ' 單杯' : it.zht }; } });
+  // ランチの半チャーハンは「ランチ半チャーハン」と出す。伝票・注文の記録は元の名前のまま（2026-12-12 麗珠さんから）
+  JDISP['半チャーハン'] = 'ランチ半チャーハン';
   // 觔斗雲・筋斗雲には読みがな（きんとうん）を付ける
   const KANA = s => String(s).replace(/(觔斗雲|筋斗雲)(?!（きんとうん）)/g, '$1（きんとうん）');
   const N = name => { const s = ((lang !== 'ja' && I.items[name] && I.items[name][lang]) || (lang === 'ja' && JDISP[name]) || name).replace(/^【持帰】/, ''); return lang === 'ja' ? KANA(s) : s; };
@@ -555,6 +557,8 @@
       if (ai < 0 || bi < 0) return;
       const b = mm.splice(bi, 1)[0]; mm.splice(mm.findIndex(x => x.name === a && x.pop) + 1, 0, b);
     });
+    // ランチの時間（ランチ サイドが出ているとき）は、ご飯類の一番上にも「ランチ半チャーハン」を出す（2026-12-12 麗珠さんから）
+    if (!TAKEOUT) { const hc = mm.find(x => x.name === '半チャーハン' && x.cat === 'ランチ サイド'); const gi = mm.findIndex(x => x.cat === 'ご飯類'); if (hc && gi >= 0) mm.splice(gi, 0, Object.assign({}, hc, { cat: 'ご飯類', pop: false, board: false })); }
     // 麺類は紙のメニューと同じく「醤油」「塩」「その他」に分けて並べる
     const NSUB = [['醤油', ['ラーメン', '叉焼麺（チャーシュー麺）', '公珠雲呑麺（鶏肉のワンタン麺）', 'スペシャル麺（雲呑＆チャーシュー麺）', '浅蜊醤油麺（アサリのガーリック麺）', '秘製牛腩湯麺（牛バラあんかけ麺）', '叉焼葱油麺（チャーシューネギそば）']],
       ['塩', ['素塩麺（ネギだけのシンプル麺）', '塩ラーメン', '鶏とザーサイのピリ辛塩麺', '黄金蒜油麺（ガーリック＆レモン）', '海老ワンタン麺', 'トマトとチキンのあっさり塩スープ麺', '超スペシャル麺（海老ワンタンとチャーシュー）', '牛肚葱油麺（牛モツ麺）']],
