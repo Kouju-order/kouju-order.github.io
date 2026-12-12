@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261212-1530'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261212-1555'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -407,8 +407,9 @@
     // 注意が必要な言葉（飲み方・濃いめ・大盛など）は白抜きにする
     // 「(大)」（チャーハン(大)・ライス(大)など）は、大きい字で白抜きにして見落とさないようにする
     // 「焼きそば」（A-2 サンマー焼きそば）も白抜きにして、A-1 サンマー麺と取り違えないようにする
-    const HL = /(ストレート|水割り|ロック|炭酸割り|烏龍割り|緑茶割り|ソーダ割り|燗|常温|濃いめ|大盛り|大盛|\(大\)|（大）|焼きそば|焼そば|辛み増し|ボトル|赤(?=麻婆)|緑(?=麻婆)|サワー|ウーロンハイ|緑茶ハイ|持(?= ))/;
-    (o._txt != null ? o._txt : part === 'drink' ? o.slipDrink : part === 'food' ? o.slipFood : (o.slip || shortItems(o.items))).split('\n').forEach(raw => {
+    // セットの中の追加は、□の行に並べて白抜きにする（\u2060で囲んだところ。2026-12-12 麗珠さんから：案C）
+    const HL = /(\u2060＋[^\u2060]+|ストレート|水割り|ロック|炭酸割り|烏龍割り|緑茶割り|ソーダ割り|燗|常温|濃いめ|大盛り|大盛|\(大\)|（大）|焼きそば|焼そば|辛み増し|ボトル|赤(?=麻婆)|緑(?=麻婆)|サワー|ウーロンハイ|緑茶ハイ|持(?= ))/;
+    ((src => { if (part === 'bill') return src; const out = []; String(src || '').split('\n').forEach(l => { const pl = out.length ? out[out.length - 1] : ''; if (/^\s*＋/.test(l) && /^\s*□/.test(pl)) { const mq = l.trim().match(/^(.*?)\s×\s(\d+)$/); const nm = mq ? mq[1] : l.trim(); const q = mq ? Number(mq[2]) : 1; out[out.length - 1] = pl + ' \u2060' + nm + (q > 1 ? '×' + q : '') + '\u2060'; } else out.push(l); }); return out.join('\n'); })(o._txt != null ? o._txt : part === 'drink' ? o.slipDrink : part === 'food' ? o.slipFood : (o.slip || shortItems(o.items)))).split('\n').forEach(raw => {
       if (!raw.trim()) return;
       // 「★餃子は別伝票…」のお知らせは、料理の半分の大きさで書く（料理と見間違えないように・紙を減らす）
       if (/^\s*★/.test(raw)) { wrap(raw.trim().replace('：', '：\n'), part === 'bill' ? 14 : 21, true); lines.push(['', 10, false]); return; }
@@ -425,7 +426,7 @@
       prevBox_ = /^\s*□/.test(raw) || (prevBox_ && /^\s*＋/.test(raw));
       const ind = g.measureText('・').width;
       // 予約の伝票は「【席予約】／日にち・時間／ディナー」で改行して読みやすくする（2026-12-06 麗珠さんから）
-      const segs = (/予約】/.test(raw) ? name.replace(/^(・【[^】]*予約】)\s*/, '$1\n').replace(/\s+(ディナー|ランチ)/, '\n$1') : name).split(HL).map((t, i) => ({ t, hl: i % 2 === 1 })).filter(s => s.t);
+      const segs = (/予約】/.test(raw) ? name.replace(/^(・【[^】]*予約】)\s*/, '$1\n').replace(/\s+(ディナー|ランチ)/, '\n$1') : name).split(HL).map((t, i) => ({ t: t.replace(/\u2060/g, ''), hl: i % 2 === 1 })).filter(s => s.t);
       const rows = [[]]; let wsum = 0;
       const lim = () => MAXW - (rows.length > 1 ? ind : 0);
       const add = (t, hl, w) => { const r = rows[rows.length - 1]; const last = r[r.length - 1]; if (!hl && last && !last.hl) last.t += t; else r.push({ t, hl }); wsum += w; };
