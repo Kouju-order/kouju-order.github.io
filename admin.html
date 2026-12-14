@@ -148,7 +148,7 @@
     if (!j.ok) throw new Error(j.error || '通信エラー');
     return j.data;
   }
-  const BUILD = '20261214-1610'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
+  const BUILD = '20261214-1620'; // 画面を直したら必ず変える（iPadが自動で読み込み直す）
   const KEY = new URLSearchParams(location.search).get('key') || '';
   // 冷凍品の発送受付（未発行）を上に出す：商品と送り先の都道府県。送料を入れて「送料込みの伝票」を印刷（2026-12-03 麗珠さんから）
   const escS_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -401,6 +401,8 @@
     if (part === 'drink') wrap('■ ' + (hd_ || 'ドリンク'), 34, true);
     if (part === 'food') wrap('■ ' + (hd_ || '料理'), 34, true);
     if (part === 'gyoza') wrap('■ 餃子', 34, true);
+    if (part === 'fry') wrap('■ 揚げ物', 34, true);
+    if (part === 'steam') wrap('■ 蒸し物', 34, true);
     if (part === 'bag') wrap('■ 配達員用（袋に貼る）', 30, true);
     lines.push(['—', 14, false]);
     let prevBox_ = false;
@@ -467,7 +469,7 @@
     if (part === 'bill') wrap('合計 ' + yen(o.total), 40, true);
     if (part === 'bag') { const n = String(o._txt || '').split('\n').reduce((a, r) => { const m = r.match(/\s×\s(\d+)$/); return a + (m && !/^\s*[＋□]/.test(r) ? Number(m[1]) : 0); }, 0); wrap('計 ' + n + '点　入れ忘れ確認 □', 26, true); }
     else if (pn > 1) wrap('伝票 ' + pg + '/' + pn + '枚', 22, false);
-    const TOPM = part === 'bill' ? 40 : (part === 'gyoza' || part === 'drink' || part === 'bag') ? 24 : 120; // 伝票ホルダーに挟むための上の余白（約15mm。会計伝票は約5mm）
+    const TOPM = part === 'bill' ? 40 : (part === 'gyoza' || part === 'fry' || part === 'steam' || part === 'drink' || part === 'bag') ? 24 : 120; // 伝票ホルダーに挟むための上の余白（約15mm。会計伝票は約5mm）
     const H = TOPM + pad * 2 + lines.reduce((a, l) => a + l[1] * (l[6] || 1.35), 0);
     c.width = W; c.height = Math.ceil(H);
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
@@ -650,7 +652,7 @@
   const GYOZA_CATS = ['焼餃子', '水餃子', 'テイクアウト 餃子'];
   let gyozaNames = null; const gyozaSlips = new Set();
   // 値段表：ランチ時間外に開いてもランチの品の値段がわかるように all=1 で全部もらう。10分ごとに読み直す（値段変更もすぐ反映）
-  const loadMenu_ = () => call({ api: 'menu', all: 1 }).then(m => { if (!m || !m.length) return; menuIdx_ = billRank_(m); m.forEach(x => { priceOf_[x.name] = Number(x.price); }); gyozaNames = new Set(m.filter(x => GYOZA_CATS.includes(x.cat)).map(x => x.name)); if (lastD) learnSlips(lastD); }).catch(() => {});
+  const loadMenu_ = () => call({ api: 'menu', all: 1 }).then(m => { if (!m || !m.length) return; menuIdx_ = billRank_(m); m.forEach(x => { priceOf_[x.name] = Number(x.price); }); gyozaNames = new Set(m.filter(x => GYOZA_CATS.includes(x.cat)).map(x => x.name)); m.forEach(x => { if (/冷凍/.test(x.name)) return; if (FRY_RE.test(x.name)) fryNames.add(x.name); else if (STEAM_RE.test(x.name)) steamNames.add(x.name); }); if (lastD) learnSlips(lastD); }).catch(() => {});
   // 読み込めなかったときは20秒後にもう一度（値段表が空のままだと別々会計の値段がずれるため）
   const menuRetry_ = () => loadMenu_().then(() => { if (!Object.keys(priceOf_).length) setTimeout(menuRetry_, 20000); });
   menuRetry_(); setInterval(loadMenu_, 10 * 60 * 1000);
@@ -680,16 +682,21 @@
     (d.pending || []).concat(d.done || []).forEach(o => {
       const it = String(o.items || '').split('\n').filter(x => x.trim()), sl = String(o.slip || '').split('\n').filter(x => x.trim());
       if (it.length !== sl.length) return;
-      it.forEach((x, i) => { if (gyozaNames.has(keyOf(x))) gyozaSlips.add(keyOf(sl[i])); });
+      it.forEach((x, i) => { if (gyozaNames.has(keyOf(x))) gyozaSlips.add(keyOf(sl[i])); if (fryNames.has(keyOf(x))) frySlips.add(keyOf(sl[i])); if (steamNames.has(keyOf(x))) steamSlips.add(keyOf(sl[i])); });
     });
   }
   const isGyoza = l => gyozaSlips.has(keyOf(l)) || /餃|ギョーザ/.test(l);
   const GYOZA = { test: isGyoza };
+  // 揚げ物・蒸し物も調理場所が別なので、餃子と同じく1品ずつ別の伝票にする（2026-12-14 麗珠さんから）。冷凍の物販は除く
+  const FRY_RE = /揚げ雲呑|揚げワンタン|炸雲呑|春巻|揚げ胡麻団子/, STEAM_RE = /小籠包|焼売|糯米鶏|ちまき|チマキ|豚肉包子|馬拉糕|黒胡麻あんまん|台式花巻|牛蹄筋/;
+  const fryNames = new Set(), steamNames = new Set(), frySlips = new Set(), steamSlips = new Set();
+  const isFry = l => !/冷凍/.test(l) && (frySlips.has(keyOf(l)) || /あげワン|揚ワン|揚げワン|春巻|胡麻団子/.test(l));
+  const isSteam = l => !/冷凍/.test(l) && (steamSlips.has(keyOf(l)) || /小籠包|焼売|チマキ|ちまき|豚まん|馬拉糕|あんまん|花巻|牛アキレス/.test(l));
   // ランチのセットは、料理の伝票に中身を1品ずつ「□」で並べる（ペンで1つずつ消せるように）
   // セットの餃子だけ餃子の伝票に回す。麺へのトッピング（＋雲呑3など）はセットのラーメンのすぐ下に出す
   // [伝票名の頭, 見出し, [[中身, 餃子なら1, トッピングを付けるなら1], …]]
   const SETS_ = [
-    [/^B\s/, 'B 餃子定食', [['銀餃子3個', 1], ['揚げワンタン2個'], ['ライス'], ['スープ'], ['ザーサイ']]],
+    [/^B\s/, 'B 餃子定食', [['銀餃子3個', 1], ['揚げワンタン2個', 'fry'], ['ライス'], ['スープ'], ['ザーサイ']]],
     [/^F\s/, 'F セット', [['塩ラーメン', 0, 1], ['半チャーハン']]],
     [/^G\s/, 'G セット', [['塩ラーメン', 0, 1], ['半チャーハン'], ['半餃子', 1]]],
   ];
@@ -697,33 +704,37 @@
     const both = o.slipFood && o.slipDrink;
     const food = both ? o.slipFood : (o.slip || shortItems(o.items));
     // 餃子は1品ずつ別の伝票（焼き場で1皿ずつ使えるように）
-    const gy = [], other = []; let lastG = false, addAt = null;
+    const gy = [], fr = [], sm = [], other = []; let lastG = false, lastArr = null, addAt = null;
     String(food).split('\n').forEach(raw => {
       if (!raw.trim()) return;
-      if (/^\s*＋/.test(raw)) { if (addAt != null) { other.splice(addAt++, 0, raw); return; } if (lastG) gy[gy.length - 1].push(raw); else other.push(raw); return; }
+      if (/^\s*＋/.test(raw)) { if (addAt != null) { other.splice(addAt++, 0, raw); return; } if (lastArr) lastArr[lastArr.length - 1].push(raw); else other.push(raw); return; }
       addAt = null;
       const st = SETS_.find(s => s[0].test(raw.trim()));
       if (st) {
         const m = raw.match(/\s×\s(\d+)$/), q = m ? Number(m[1]) : 1;
-        other.push(st[1] + ' × ' + q); lastG = false;
+        other.push(st[1] + ' × ' + q); lastArr = null;
         st[2].forEach(([nm, isG, takeAdd]) => {
-          if (isG) { other.push('□ \u2062' + nm + '\u2062 → 別伝票'); gy.push(['\u2063' + st[1].split(' ')[0] + 'セット\u2063銀(3) × ' + q]); /* 「Bset 銀(3)」Bsetは小さく（テーブル名と間違えないように 2026-12-14） */ /* 餃子伝票は「G 銀(3)」（2026-12-14 麗珠さんから） */ /* 料理伝票の半餃子は線で消して「別伝票」、餃子伝票は「半餃子(Gセット用)」（2026-12-14 麗珠さんから：二重に焼かないため） */ }
+          if (isG === 'fry') { other.push('□ \u2062' + nm + '\u2062 → 別伝票'); fr.push(['\u2063' + st[1].split(' ')[0] + 'セット\u2063あげワン(2) × ' + q]); }
+          else if (isG) { other.push('□ \u2062' + nm + '\u2062 → 別伝票'); gy.push(['\u2063' + st[1].split(' ')[0] + 'セット\u2063銀(3) × ' + q]); /* 「Bset 銀(3)」Bsetは小さく（テーブル名と間違えないように 2026-12-14） */ /* 餃子伝票は「G 銀(3)」（2026-12-14 麗珠さんから） */ /* 料理伝票の半餃子は線で消して「別伝票」、餃子伝票は「半餃子(Gセット用)」（2026-12-14 麗珠さんから：二重に焼かないため） */ }
           else other.push('□ ' + nm);
           if (takeAdd) addAt = other.length;
         });
         return;
       }
-      lastG = GYOZA.test(raw); if (lastG) gy.push([raw]); else other.push(raw);
+      lastArr = GYOZA.test(raw) ? gy : isFry(raw) ? fr : isSteam(raw) ? sm : null; if (lastArr) lastArr.push([raw]); else other.push(raw);
     });
     const out = [];
     // ドリンクは先に出す（すぐ出すものなので）
     if (both) out.push(['drink', o.slipDrink]);
-    if (gy.length) {
-      // 餃子の伝票が抜けても気づけるように、料理（なければドリンク）の伝票の最後に「餃子は別伝票」と中身を書いておく
-      const gNote = '★餃子は別伝票（' + gy.length + '枚）：' + gy.map(g => String(g[0]).trim()).join('、');
+    if (gy.length || fr.length || sm.length) {
+      // 餃子・揚げ物・蒸し物の伝票が抜けても気づけるように、料理（なければドリンク）の伝票の最後に「〇〇は別伝票」と中身を書いておく
+      const nt_ = (lb, a) => a.length ? '★' + lb + 'は別伝票（' + a.length + '枚）：' + a.map(g => String(g[0]).trim()).join('、') : '';
+      const gNote = [nt_('餃子', gy), nt_('揚げ物', fr), nt_('蒸し物', sm)].filter(Boolean).join('\n');
       if (other.length) out.push(['food', other.join('\n') + '\n' + gNote]);
       else if (both) out[0] = ['drink', o.slipDrink + '\n' + gNote];
       gy.forEach(g => out.push(['gyoza', g.join('\n')]));
+      fr.forEach(g => out.push(['fry', g.join('\n')]));
+      sm.forEach(g => out.push(['steam', g.join('\n')]));
     }
     // 餃子がない注文でも、ランチのセットは中身を「□」で並べる（2026-12-11 麗珠さんから：DのFセットが1行で出ていた）
     else out.push([both ? 'food' : null, other.join('\n')]);
