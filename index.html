@@ -630,7 +630,7 @@
       // お酒の「大きさ・飲み方だけ違う品」は1枚のカードにまとめ、＋で選んでもらう（2026-11-22 麗珠さんから。案C）
       const famOf_ = {}, famDone_ = {};
       if (!TAKEOUT && !VIEW) { const fs = {};
-        mm.filter(m => m.cat === cat && !ADDON_(m)).forEach(m => { const p = famParse_(KANA((JDISP[m.name] || m.name).replace(/^【持帰】/, '')), m.cat); if (!p) return; const k = p.fam; (fs[k] = fs[k] || []).push(Object.assign({ m }, p)); });
+        mm.filter(m => m.cat === cat && !ADDON_(m)).forEach(m => { const p = famParse_(KANA((JDISP[m.name] || m.name).replace(/^【持帰】/, '').replace(/^飲放 /, '')), m.cat); if (!p) return; const k = p.fam; (fs[k] = fs[k] || []).push(Object.assign({ m }, p)); });
         Object.keys(fs).forEach(k => { const g = fs[k]; if (!g[0].rice) return; g.sort((a, b) => (a.sty === '大盛') - (b.sty === '大盛'));
           const bm = menu.find(x => x.name === g[0].big); if (!g.some(x => x.sty === '大盛') && bm) g.push({ m: g[0].m, size: '', sty: '大盛', rice: true, virt: true, big: g[0].big, price: (Number(g[0].m.price) || 0) + (Number(bm.price) || 0) }); });
         Object.keys(fs).forEach(k => { if (fs[k].length >= 2) fs[k].forEach(x => { famOf_[x.m.name] = fs[k]; }); }); }
