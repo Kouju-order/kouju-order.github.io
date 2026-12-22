@@ -18,10 +18,10 @@
   .langs button.on { background:#fff; color:var(--red); border-color:#fff; }
   header .tbl { margin-top:4px; font-size:14px; opacity:.92; }
   main { padding:4px 16px; }
-  .tabs { position:sticky; top:0; z-index:5; display:grid; grid-auto-flow:row; gap:6px 8px; overflow-x:auto; padding:10px 16px; background:var(--bg); border-bottom:1px solid var(--line); -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .tabs { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; justify-content:center; gap:6px; overflow-x:visible; padding:8px 10px; /* 横にスライドしないで全部のカテゴリーが見えるように（2026-12-22 麗珠さんから） */ background:var(--bg); border-bottom:1px solid var(--line); -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .tabs::-webkit-scrollbar { display:none; }
   .tabs[hidden] { display:none; }
-  .tabs button { flex:0 0 auto; border:1.5px solid var(--red); background:#fff; color:var(--red); border-radius:999px; padding:6px 12px; font-size:14px; font-weight:700; white-space:nowrap; }
+  .tabs button { flex:0 0 auto; border:1.5px solid var(--red); background:#fff; color:var(--red); border-radius:999px; padding:5px 10px; font-size:13px; font-weight:700; white-space:nowrap; }
   .tabs button.on { background:var(--red); color:#fff; }
   .group { scroll-margin-top:64px; }
   .ghd { display:flex; align-items:center; gap:10px; margin:26px 0 6px; background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; min-height:104px; }
@@ -821,7 +821,7 @@
       bar.appendChild(b);
     });
     // 2段：上の段に前半、下の段に後半（左から順に読める）
-    bar.style.gridTemplateColumns = 'repeat(' + Math.ceil(groups.length / 3) + ', max-content)';
+    bar.style.gridTemplateColumns = '';
     bar.hidden = groups.length < 2;
     setActive(0);
   }
