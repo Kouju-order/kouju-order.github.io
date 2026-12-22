@@ -244,6 +244,18 @@
     return j.data;
   }
   const STAFF = new URLSearchParams(location.search).get('staff') === '1';
+  // 飲み放題の時間：この席・この時間はお客様のメニューを飲み放題のドリンクだけにする（2026-12-22 麗珠さんから。スタッフ入力は全部出す）
+  const NOMIHO_ = [{ d: '2026-12-22', from: '18:30', to: '20:45', tables: ['A', 'B', 'C'] }];
+  function nomiNow_() {
+    if (STAFF || TAKEOUT || VIEW) return false;
+    if (new URLSearchParams(location.search).get('nomitest') === '1') return true; // 確認用
+    const j = new Date(Date.now() + (540 + new Date().getTimezoneOffset()) * 60000);
+    const d = j.getFullYear() + '-' + String(j.getMonth() + 1).padStart(2, '0') + '-' + String(j.getDate()).padStart(2, '0');
+    const hm = String(j.getHours()).padStart(2, '0') + ':' + String(j.getMinutes()).padStart(2, '0');
+    const t = String(table || '').toUpperCase();
+    return NOMIHO_.some(x => x.d === d && hm >= x.from && hm < x.to && x.tables.includes(t));
+  }
+  const NOMI_CAT = c => /^飲み放題/.test(String(c || ''));
   // 注文一覧（iPad）へ戻る：閉じられないとき・戻れないときは注文一覧を直接開く（2026-12-19 麗珠さん「一覧に戻るが押せない」）
   try { const r_ = document.referrer || ''; const m_ = r_.match(/admin\.html(?:\?[^#]*?[?&]?key=([^&#]*))?/); if (m_) sessionStorage.setItem('kouju_adm', 'admin.html' + (m_[1] ? '?key=' + m_[1] : '')); } catch (e) {}
   const goList_ = () => {
@@ -338,6 +350,9 @@
   const N = name => { const s = ((lang !== 'ja' && I.items[name] && I.items[name][lang]) || (lang === 'ja' && JDISP[name]) || name).replace(/^【持帰】/, ''); return lang === 'ja' ? KANA(s) : s; };
   const XC = { '雲呑': { ja: 'ワンタン' }, '揚げ雲呑': { ja: '揚げワンタン' }, 'テイクアウト 冷凍': { ja: '冷凍（ご家庭用）', en: 'Frozen (to cook at home)', zhs: '冷冻（家庭用）', zht: '冷凍（家庭用）' }, '季節料理のご予約': { en: 'Seasonal Specialties (Reservation)', zhs: '季节料理预约', zht: '季節料理預約' }, 'テイクアウト': { en: 'Takeout', zhs: '外带', zht: '外帶' }, '白酒（ミニボトル）': { ja: '白酒（ワンショット）', en: 'Baijiu (1 shot)', zhs: '白酒（单杯）', zht: '白酒（單杯）' } };
   const C = cat => (XC[cat] && XC[cat][lang]) || (I.cats[cat] && I.cats[cat][lang]) || cat;
+  ['ビール・ハイボール', 'サワー', '焼酎', 'ウイスキー', '梅酒・各種酒', '日本酒・中国酒', 'ソフトドリンク'].forEach(k => { XC['飲み放題ドリンク ' + k] = { ja: k }; });
+  // 飲み放題の時間になったら・終わったら、メニューを自動で切り替える
+  setInterval(() => { try { if (menu.length && nomiNow_() !== !!window._nomiOn) renderMenu(); } catch (e) {} }, 30000);
   function applyLang() {
     document.documentElement.lang = LANGS.find(l => l[0] === lang)[2];
     document.title = T('title');
@@ -364,7 +379,7 @@
     });
   }
 
-  function setTable(t) { table = t; $('tblLabel').textContent = T('table', { t }) + (STAFF ? '（タップで変更）' : ''); }
+  function setTable(t) { table = t; $('tblLabel').textContent = T('table', { t }) + (STAFF ? '（タップで変更）' : ''); try { if (menu.length && nomiNow_() !== !!window._nomiOn) renderMenu(); } catch (e) {} }
   if (STAFF) $('tblLabel').onclick = () => { $('tblInput').value = ''; $('askTable').hidden = false; };
   // スタッフ入力からもテイクアウトの注文を入れられるように（電話・店頭の注文用。電話番号はなくてもよい）
   if (STAFF) { $('tblTo').hidden = false; $('tblTo').onclick = () => { location.href = location.pathname + '?takeout=1&bystaff=1'; };
@@ -485,7 +500,8 @@
 
   // 大分類（お店のメニューの並び）
   const GROUPS = [
-    ['スタッフ入力', ['スタッフ入力']], /* スタッフ用の自由入力は「ハイボールその他」ではなく自分の見出しで（2026-12-18） */
+    ['スタッフ入力', ['スタッフ入力']],
+    ['飲み放題', ['飲み放題ドリンク ビール・ハイボール', '飲み放題ドリンク サワー', '飲み放題ドリンク 焼酎', '飲み放題ドリンク ウイスキー', '飲み放題ドリンク 梅酒・各種酒', '飲み放題ドリンク 日本酒・中国酒', '飲み放題ドリンク ソフトドリンク']], /* スタッフ用の自由入力は「ハイボールその他」ではなく自分の見出しで（2026-12-18） */
     ['上海蟹（特別入荷）', ['上海蟹（特別入荷）']],
     ['テイクアウト 飯類', ['テイクアウト 飯類']],
     ['テイクアウト 餃子', ['テイクアウト 餃子']],
@@ -537,6 +553,7 @@
     const mm = (TAKEOUT ? menu.filter(m => /^テイクアウト/.test(m.cat)) : menu.filter(m => !/^テイクアウト/.test(m.cat))).filter(m => m.cat !== 'リクエスト' && !/^【グラス】/.test(m.name));
     { for (let i = mm.length - 1; i >= 0; i--) if (/^【スタッフ】/.test(mm[i].name)) mm.splice(i, 1);
       if (STAFF && !TAKEOUT && mm.length) { const c0 = 'スタッフ入力'; menu.filter(m => /^【スタッフ】/.test(m.name)).sort((a, b) => /ドリンク/.test(a.name) - /ドリンク/.test(b.name)).forEach((m, k) => mm.splice(k, 0, Object.assign({}, m, { cat: c0 }))); } }
+    { const nm_ = nomiNow_(); window._nomiOn = nm_; for (let i = mm.length - 1; i >= 0; i--) { const isN = NOMI_CAT(mm[i].cat); if (nm_ ? !isN : (isN && !STAFF)) mm.splice(i, 1); } } // 飲み放題の席・時間は飲み放題だけ。ふだんは飲み放題を出さない
     // 黒板メニューの品は、ふだんのカテゴリーにも「黒板メニュー」の印つきで出す
     const BOARD_DUP = { '横浜名物 公珠サンマー麺': '麺類', '馬拉糕（中国風蒸しカステラ）2個': ['小菜・点心', 'デザート'] /* デザートにも（2026-11-23） */, 'ジャスミン柚子の冷茶（茉莉柚茶）': 'ソフトドリンク', '烏蘇（ウースー）ビール 500ml': '瓶ビール・ビアカクテル', 'ハルピンビール': '瓶ビール・ビアカクテル', 'ギネスビール': '瓶ビール・ビアカクテル', '青島スタウト': '瓶ビール・ビアカクテル', '横浜IPAブラック（はま黒）': '瓶ビール・ビアカクテル' };
     // ふだんのカテゴリーの品を、黒板メニューにも出す（ふだんの方に「黒板メニュー」の印）
@@ -640,7 +657,7 @@
         if (SETINFO[m.name]) { const si = SETINFO[m.name], inf = el.querySelector('.info'), d = document.createElement('div'); d.style.cssText = 'font-size:12.5px;color:#6b5548;line-height:1.5;margin:3px 0'; const b = document.createElement('div'); b.style.cssText = 'font-weight:700;color:#2a1a14'; b.textContent = si.lead[lang] || si.lead.ja; d.appendChild(b); const c = document.createElement('div'); c.textContent = si.cont[lang] || si.cont.ja; d.appendChild(c); if (si.save) { const s = document.createElement('span'); s.textContent = si.save[lang] || si.save.ja; s.style.cssText = 'display:inline-block;margin-top:3px;padding:1px 7px;border-radius:4px;background:#c0281c;color:#fff;font-size:11.5px;font-weight:700'; d.appendChild(s); } inf.insertBefore(d, inf.querySelector('.price')); }
         const ii = ITEMIMG[m.name] || (ITEMRE.find(([re]) => re.test(m.name)) || [])[1];
         if (ii) { const im = document.createElement('img'); im.className = 'thumb'; im.src = ii + '.webp?v=2'; im.alt = ''; im.loading = 'lazy'; el.prepend(im); }
-        const pe = el.querySelector('.price'); pe.textContent = m.price > 0 ? yen(m.price) : (/^【スタッフ】/.test(m.name) ? '＋で値段を入力' : T('askPrice'));
+        const pe = el.querySelector('.price'); pe.textContent = m.price > 0 ? yen(m.price) : NOMI_CAT(m.cat) ? '飲み放題' : (/^【スタッフ】/.test(m.name) ? '＋で値段を入力' : T('askPrice'));
         if (/^【スタッフ】/.test(m.name)) el.querySelectorAll('*').forEach(x => { if (!x.childElementCount && x.textContent.includes('【スタッフ】')) x.textContent = x.textContent.replace('【スタッフ】', '✏️'); });
         if (REGP[m.name] && m.price > 0 && REGP[m.name] > m.price) { pe.textContent = ''; const s = document.createElement('s'); s.textContent = yen(REGP[m.name]); const b = document.createElement('b'); b.className = 'dealp'; b.textContent = yen(m.price); pe.append(s, ' → ', b); }
         const q = el.querySelector('.q'), minus = el.querySelector('.minus');
@@ -741,7 +758,7 @@
     const n0 = names[0], ii = ITEMIMG[n0] || (ITEMRE.find(([re]) => re.test(n0)) || [])[1];
     if (ii) { const im = document.createElement('img'); im.className = 'thumb'; im.src = ii + '.webp?v=2'; im.alt = ''; im.loading = 'lazy'; el.prepend(im); }
     const ps = f.map(priceOf_).filter(p => p > 0), lo = Math.min(...ps), hi = Math.max(...ps);
-    el.querySelector('.price').textContent = ps.length ? yen(lo) + (hi > lo ? '〜' : '') : T('askPrice');
+    el.querySelector('.price').textContent = ps.length ? yen(lo) + (hi > lo ? '〜' : '') : (f.some(x => NOMI_CAT(x.m.cat)) ? '飲み放題' : T('askPrice'));
     const q = el.querySelector('.q'), minus = el.querySelector('.minus');
     const sync = () => { const tot = names.reduce((a, nm) => a + (cart[nm] || 0), 0); q.textContent = tot; q.hidden = minus.hidden = tot === 0;
       el.querySelector('.fsel').textContent = f.filter(x => cntOf_(f, x)).map(x => '✓ ' + (x.size ? x.size.split(' ').map(fSz_).join(' ') + ' ' : '') + fSty_(x.sty) + ' ×' + cntOf_(f, x)).join('　'); updateBar(); };
