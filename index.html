@@ -347,10 +347,10 @@
   JDISP['半チャーハン'] = 'ランチ半チャーハン';
   // 觔斗雲・筋斗雲には読みがな（きんとうん）を付ける
   const KANA = s => String(s).replace(/(觔斗雲|筋斗雲)(?!（きんとうん）)/g, '$1（きんとうん）');
-  const N = name => { const s = ((lang !== 'ja' && I.items[name] && I.items[name][lang]) || (lang === 'ja' && JDISP[name]) || name).replace(/^【持帰】/, ''); return lang === 'ja' ? KANA(s) : s; };
+  const N = name => { const s = ((lang !== 'ja' && I.items[name] && I.items[name][lang]) || (lang === 'ja' && JDISP[name]) || name).replace(/^【持帰】/, '').replace(/^飲放 /, ''); return lang === 'ja' ? KANA(s) : s; };
   const XC = { '雲呑': { ja: 'ワンタン' }, '揚げ雲呑': { ja: '揚げワンタン' }, 'テイクアウト 冷凍': { ja: '冷凍（ご家庭用）', en: 'Frozen (to cook at home)', zhs: '冷冻（家庭用）', zht: '冷凍（家庭用）' }, '季節料理のご予約': { en: 'Seasonal Specialties (Reservation)', zhs: '季节料理预约', zht: '季節料理預約' }, 'テイクアウト': { en: 'Takeout', zhs: '外带', zht: '外帶' }, '白酒（ミニボトル）': { ja: '白酒（ワンショット）', en: 'Baijiu (1 shot)', zhs: '白酒（单杯）', zht: '白酒（單杯）' } };
   const C = cat => (XC[cat] && XC[cat][lang]) || (I.cats[cat] && I.cats[cat][lang]) || cat;
-  ['ビール・ハイボール', 'サワー', '焼酎', 'ウイスキー', '梅酒・各種酒', '日本酒・中国酒', 'ソフトドリンク'].forEach(k => { XC['飲み放題ドリンク ' + k] = { ja: k }; });
+  [['ビール・ハイボール', 'Beer & Highball'], ['サワー', 'Sours'], ['焼酎', 'Shochu'], ['ウイスキー', 'Whisky'], ['梅酒・各種酒', 'Plum wine & liqueurs'], ['日本酒・中国酒', 'Sake & Chinese liquor'], ['ソフトドリンク', 'Soft drinks']].forEach(([k, e]) => { XC['飲み放題ドリンク ' + k] = { ja: k, en: e, zhs: k, zht: k }; });
   // 飲み放題の時間になったら・終わったら、メニューを自動で切り替える
   setInterval(() => { try { if (menu.length && nomiNow_() !== !!window._nomiOn) renderMenu(); } catch (e) {} }, 30000);
   function applyLang() {
@@ -687,7 +687,7 @@
     // ===== 最後に「ご予約（上海蟹・おせち）」と、店内用だけ「テイクアウト」 =====
     if (!VIEW && !(STAFF && TAKEOUT)) {
       // スタッフ入力では「テイクアウト」だけ出す（今いるお客様の持ち帰りを入れる用）
-      const extra = STAFF ? [['テイクアウト', 'to']] : [['季節料理のご予約', 'rsv']]; if (!STAFF && !TAKEOUT) extra.push(['テイクアウト', 'to']);
+      const extra = STAFF ? [['テイクアウト', 'to']] : [['季節料理のご予約', 'rsv']]; if (!STAFF && !TAKEOUT) extra.push(['テイクアウト', 'to']); if (window._nomiOn) extra.length = 0; /* 飲み放題の時間は季節料理・テイクアウトも出さない（2026-12-22） */
       extra.forEach(([gname, kind]) => {
         const sec = document.createElement('section'); sec.className = 'group'; sec.id = 'g' + usedGroups.length; sec.dataset.group = gname;
         const hd = document.createElement('div'); hd.className = 'ghd'; const tx = document.createElement('div'); tx.className = 'tx';
