@@ -82,6 +82,22 @@ summary{font-weight:700;cursor:pointer;color:var(--sub)}
   const prefOf = a => PREF.find(p => p && String(a || '').startsWith(p)) || '';
   const TL = { '':'指定なし','0812':'午前中','1416':'14〜16時','1618':'16〜18時','1820':'18〜20時','1921':'19〜21時' };
 
+  // 住所 → 郵便番号（郵便番号が分からない人用。2026-12-25 麗珠さんから）
+  const NZ = s => z2h(String(s || '')).replace(/\s/g, '').replace(/[ヶヵケ]/g, 'ケ').replace(/大字/g, '');
+  const gcache = {};
+  const geo = q => gcache[q] || (gcache[q] = fetch('https://geoapi.heartrails.com/api/json?' + q).then(r => r.json()).then(j => (j.response && j.response.location) || []).catch(() => { delete gcache[q]; return []; }));
+  async function addrToZip(addr){
+    const a = NZ(addr); const pref = PREF.find(p => p && a.startsWith(p)); if (!pref) return null;
+    const rest = a.slice(pref.length);
+    const cities = await geo('method=getCities&prefecture=' + encodeURIComponent(pref));
+    let city = ''; cities.forEach(c => { const n = NZ(c.city); if (rest.startsWith(n) && n.length > NZ(city).length) city = c.city; });
+    if (!city) return null;
+    const rest2 = rest.slice(NZ(city).length);
+    const towns = await geo('method=getTowns&prefecture=' + encodeURIComponent(pref) + '&city=' + encodeURIComponent(city));
+    let best = null, bl = 0; towns.forEach(t => { const n = NZ(t.town); if (n && rest2.startsWith(n) && n.length > bl) { best = t; bl = n.length; } });
+    if (!best) return null;
+    const p = String(best.postal); return p.length === 7 ? p.slice(0, 3) + '-' + p.slice(3) : null;
+  }
   // 郵便番号 → 住所
   const zcache = {};
   function zipLookup(zip7){
@@ -266,7 +282,7 @@ summary{font-weight:700;cursor:pointer;color:var(--sub)}
     return '<label>お名前</label><input id="' + p + '_name" autocomplete="' + (p === 's' ? 'name' : 'off') + '" value="' + esc(o.name) + '">' +
       '<label>フリガナ（お名前の読み方）</label><input id="' + p + '_kana" placeholder="例　ヤマダ ハナコ" value="' + esc(o.kana) + '">' +
       '<label>電話番号</label><input id="' + p + '_tel" type="tel" inputmode="tel" autocomplete="' + (p === 's' ? 'tel' : 'off') + '" value="' + esc(o.tel) + '">' +
-      '<label>郵便番号 <span id="' + p + '_zmsg" style="font-weight:400"></span></label><input id="' + p + '_zip" inputmode="numeric" autocomplete="' + (p === 's' ? 'postal-code' : 'off') + '" placeholder="例 232-0053" value="' + esc(o.zip) + '">' +
+      '<label>郵便番号 <span style="font-weight:400;font-size:12px;color:#8a7a70">分からなければ空けたまま住所へ</span> <span id="' + p + '_zmsg" style="font-weight:400"></span></label><input id="' + p + '_zip" inputmode="numeric" autocomplete="' + (p === 's' ? 'postal-code' : 'off') + '" placeholder="例 232-0053" value="' + esc(o.zip) + '">' +
       '<label>住所（番地まで）</label><input id="' + p + '_addr" autocomplete="' + (p === 's' ? 'street-address' : 'off') + '" value="' + esc(o.addr) + '">' +
       '<label>建物名・部屋番号</label><input id="' + p + '_bldg" value="' + esc(o.bldg) + '">';
   }
@@ -283,6 +299,16 @@ summary{font-weight:700;cursor:pointer;color:var(--sub)}
       ad.focus(); ad.setSelectionRange(ad.value.length, ad.value.length);
     });
     ad.addEventListener('input', () => { ad.dataset.auto = ''; });
+    // 郵便番号が空のまま住所を入れたら、住所から郵便番号を入れる
+    let ztm = 0;
+    zi.addEventListener('input', () => { zi.dataset.auto = ''; });
+    ad.addEventListener('input', () => { clearTimeout(ztm); ztm = setTimeout(async () => {
+      const cur = z2h(zi.value).replace(/\D/g, '');
+      if (cur.length === 7 && zi.dataset.auto !== '1') return;
+      const z = await addrToZip(ad.value);
+      if (z) { zi.value = z; zi.dataset.auto = '1'; msg.textContent = '✓ 住所から郵便番号を入れました（念のため確認してください）'; }
+      else if (!cur && !PREF.find(p => p && NZ(ad.value).startsWith(p)) && ad.value.length > 3) msg.textContent = '（都道府県から入れると郵便番号が出ます）';
+    }, 700); });
   }
   function collect(p, o){
     ['name','tel','zip','addr','bldg','kana','email','memo','date','time','note'].forEach(k => { const el = $('#' + p + '_' + k); if (el) o[k] = (el.value || '').trim(); });
