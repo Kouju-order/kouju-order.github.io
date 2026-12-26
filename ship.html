@@ -295,6 +295,7 @@ summary{font-weight:700;cursor:pointer;color:var(--sub)}
       if (!r) { msg.textContent = '（見つかりません）'; return; }
       const a = PREF[r[0]] + (r[1] || '') + (r[2] || '') + (r[3] || '');
       if (!ad.value || ad.dataset.auto === '1') { ad.value = a; ad.dataset.auto = '1'; }
+      else if (!PREF.find(p => p && NZ(ad.value).startsWith(p))) { ad.value = a + ad.value.replace(/^[\s,、，]+/, ''); } // 番地だけ先に入れた人にも都道府県〜町名を足す（2026-12-26 佐野様のB2エラーから）
       msg.textContent = '✓ 住所を入れました。番地を続けて入力';
       ad.focus(); ad.setSelectionRange(ad.value.length, ad.value.length);
     });
@@ -318,7 +319,7 @@ summary{font-weight:700;cursor:pointer;color:var(--sub)}
   function check(o){
     const miss = [];
     if (!o.name) miss.push('お名前'); if (!/^\d[\d-]{8,13}$/.test(o.tel || '')) miss.push('電話番号');
-    if (!/^\d{3}-\d{4}$/.test(o.zip || '')) miss.push('郵便番号'); if (!o.addr) miss.push('住所');
+    if (!/^\d{3}-\d{4}$/.test(o.zip || '')) miss.push('郵便番号'); if (!o.addr) miss.push('住所'); else if (!PREF.find(p => p && NZ(o.addr).startsWith(p))) miss.push('住所は都道府県から入れてください（例 神奈川県横浜市…）');
     if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) miss.push('メールアドレス');
     return miss;
   }
