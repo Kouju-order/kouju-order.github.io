@@ -250,7 +250,7 @@
   }
   const STAFF = new URLSearchParams(location.search).get('staff') === '1';
   // 飲み放題の時間：この席・この時間はお客様のメニューを飲み放題のドリンクだけにする（2026-12-22 麗珠さんから。スタッフ入力は全部出す）
-  const NOMIHO_ = [{ d: '2026-12-22', from: '18:30', to: '20:45', tables: ['A', 'B', 'C'] }];
+  const NOMIHO_ = [{ d: '2026-12-22', from: '18:30', to: '20:45', tables: ['A', 'B', 'C'] }, { d: '2026-12-26', from: '19:20', to: '21:30', tables: ['A', 'B', 'C', 'D'] }];
   function nomiNow_() {
     if (STAFF || TAKEOUT || VIEW) return false;
     if (new URLSearchParams(location.search).get('nomitest') === '1') return true; // 確認用
